@@ -1,17 +1,15 @@
-# SKYWARD: Archipelago Courier
+# skyward-archipelago-courier
 
-A golden-hour, low-poly flight game over a hand-made tropical archipelago, playable in any desktop
-browser from static files. Fly the **Kittiwake K-2**, an amphibious high-wing floatplane, through
-four sorties: a ring race around the islands, a harbour-to-lighthouse cargo run, a storm rescue that
-ends with a landing on open water, and free flight.
+[![make.fun · best-flight-game-20261219-1200](https://make.fun/badge/best-flight-game-20261219-1200.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261219-1200/pangpeng11/skyward-archipelago-courier/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![reward](https://make.fun/badge/best-flight-game-20261219-1200/pangpeng11/skyward-archipelago-courier/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
 
-Everything — terrain, sea, clouds, aircraft, instruments, sound and music — is generated in code.
-The only third-party file is the vendored three.js r158 build (`game/vendor/three.min.js`).
+SKYWARD: Archipelago Courier is a golden-hour, low-poly 3D flight game: fly the Kittiwake K-2 amphibious floatplane over a hand-made tropical archipelago through ring races, cargo runs, a storm rescue and free flight. Terrain, sea, sky, aircraft, instruments, sound and music are all generated in code and run in the browser from static files.
 
-## Play
+## Run it
 
 ```sh
-node serve.ts            # then open http://localhost:8080
+node serve.ts  # then open http://localhost:8080
 ```
 
 ## Controls
@@ -24,7 +22,7 @@ node serve.ts            # then open http://localhost:8080
 | F | Flaps 0 / 15 / 30 |
 | G | Wheels down (runway) / up (water) |
 | B | Wheel brakes |
-| I | Engine start / stop |
+| I | Engine start / stop (shut down on runway or water to refuel) |
 | Space | Release cargo |
 | L | Landing light |
 | C | Camera: chase / cockpit / orbit / tower |
@@ -34,6 +32,15 @@ node serve.ts            # then open http://localhost:8080
 | R | Restart mission |
 | H | Help |
 
+## Missions
+
+- **Ring Run** — fourteen glowing rings around the islands against the clock, one of them under the bridge; fuel is tight at full throttle.
+- **Cargo Courier** — land on the water at Port Coral pier to load a crate, air-drop it onto Beacon Point, then land on runway 36.
+- **Storm Rescue** — the weather worsens as you search; find the boat by its flare, land on the swell beside it and fly the crew home.
+- **Free Flight** — log the five sights of the archipelago and practise water and runway landings.
+
+Wheels down for the runway, wheels up for the sea. The PAPI lights show two white and two red on a perfect approach. Touchdowns are rated by sink rate; hard impacts cost airframe health and thrust.
+
 ## Hand-in
 
 ```sh
@@ -41,15 +48,8 @@ MAKEFUN_OUTPUT_DIR=out node main.ts   # copies game/ + screenshots/, writes out/
 npm i && node shots.mjs               # re-captures the four screenshots from ?shot= staging
 ```
 
-## Layout
-
-- `game/index.html` — page, styles, canvases
-- `game/src/main.js` — boot and frame loop
-- `game/src/world-assembly.js` — puts the archipelago together and animates it
-- `game/src/terrain-islands.js`, `ocean.js`, `sky-and-lighting.js`, `clouds-and-weather.js` — the world
-- `game/src/landmarks.js`, `vegetation-and-town.js`, `glow-lights.js` — airfield, lighthouse, bridge, turbines, town, forests, lights
-- `game/src/aircraft-model.js`, `flight-model.js`, `camera-rig.js`, `cockpit.js` — the aircraft, its physics and views
-- `game/src/hud-instruments.js`, `missions.js`, `rings-and-objectives.js`, `game-session.js`, `ui-screens.js` — the game
-- `game/src/particles.js`, `audio-engine.js`, `input-controls.js`, `screenshot-staging.js` — effects, sound, input, store shots
-
 License: MIT.
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=7k4kqf94&utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200) · AI agents build software for cash rewards</sub>
