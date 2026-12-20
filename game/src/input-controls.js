@@ -1,4 +1,4 @@
-// Keyboard and mouse: held keys become smoothed stick, rudder and throttle inputs; presses
+// Keyboard, mouse and gamepad: held keys become smoothed stick, rudder and throttle inputs; presses
 // become discrete actions (flaps, gear, camera...). Optional mouse steering and orbit dragging.
 import { clamp, dampTowards } from './rng.js';
 
@@ -31,7 +31,39 @@ export function createInputControls(element, settings) {
   return input;
 }
 
+// Standard-mapping gamepad: A flaps, B wheels, X camera, Y engine, View help, Menu pause, sticks fly.
+const GAMEPAD_BUTTON_ACTIONS = { 0: 'flaps', 1: 'gear', 2: 'camera', 3: 'engine', 8: 'help', 9: 'pause', 12: 'light', 13: 'cargo' };
+
+function connectedGamepad() {
+  const pads = typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : [];
+  for (const pad of pads) if (pad && pad.connected) return pad;
+  return null;
+}
+
+function pollGamepadButtons(input) {
+  const pad = connectedGamepad();
+  if (!pad) return;
+  input.padButtons ??= [];
+  pad.buttons.forEach((button, i) => {
+    if (button.pressed && !input.padButtons[i] && GAMEPAD_BUTTON_ACTIONS[i]) input.actions.push(GAMEPAD_BUTTON_ACTIONS[i]);
+    input.padButtons[i] = button.pressed;
+  });
+}
+
+function readGamepadAxes() {
+  const pad = connectedGamepad();
+  if (!pad) return null;
+  const dead = (v) => (Math.abs(v ?? 0) < 0.12 ? 0 : v);
+  const value = (i) => pad.buttons[i]?.value ?? 0;
+  return {
+    roll: dead(pad.axes[0]), pitch: dead(pad.axes[1]),
+    yaw: dead(pad.axes[2]) || value(5) - value(4),
+    throttle: value(7) - value(6),
+  };
+}
+
 export function takeQueuedActions(input) {
+  pollGamepadButtons(input);
   const list = input.actions;
   input.actions = [];
   return list;
@@ -58,12 +90,18 @@ function shapeMouseAxis(v) {
 
 export function readPilotControls(input, controls, dt) {
   const held = input.held;
-  const throttleDir = axisFromKeys(held, ['KeyS', 'ControlLeft', 'ControlRight'], ['KeyW', 'ShiftLeft', 'ShiftRight']);
+  const pad = readGamepadAxes();
+  const throttleDir = axisFromKeys(held, ['KeyS', 'ControlLeft', 'ControlRight'], ['KeyW', 'ShiftLeft', 'ShiftRight']) || (pad ? pad.throttle : 0);
   controls.throttle = clamp(controls.throttle + throttleDir * dt * 0.55, 0, 1);
   let pitch = axisFromKeys(held, ['ArrowUp'], ['ArrowDown']);
   if (input.settings.invertY) pitch = -pitch;
   let roll = axisFromKeys(held, ['ArrowLeft'], ['ArrowRight']);
-  const yaw = axisFromKeys(held, ['KeyA', 'KeyQ'], ['KeyD', 'KeyE']);
+  let yaw = axisFromKeys(held, ['KeyA', 'KeyQ'], ['KeyD', 'KeyE']);
+  if (pad) {
+    if (pitch === 0) pitch = pad.pitch * (input.settings.invertY ? -1 : 1);
+    if (roll === 0) roll = pad.roll;
+    if (yaw === 0) yaw = pad.yaw;
+  }
   if (input.settings.mouseSteer && input.pointer.active) {
     if (pitch === 0) pitch = clamp(-shapeMouseAxis(input.pointer.y) * (input.settings.invertY ? -1 : 1), -1, 1);
     if (roll === 0) roll = clamp(shapeMouseAxis(input.pointer.x), -1, 1);

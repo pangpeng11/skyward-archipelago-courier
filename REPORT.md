@@ -64,14 +64,14 @@ npm i && node shots.mjs                # re-capture screenshots from the game's 
 
 | File | Shows |
 | --- | --- |
-| `screenshots/1-cover.jpg` | Ring Run: chase view, banked Kittiwake, glowing ring 2 ahead, Mount Ember, sun, lagoon, full HUD |
+| `screenshots/1-cover.jpg` | Ring Run: chase view, large Kittiwake in the lower third, glowing ring 2 dead ahead, Mount Ember, sun, lagoon, full HUD |
 | `screenshots/2-cockpit.jpg` | Cockpit: lit six-pack, GPS map, ring 13 under the suspension bridge, Port Coral town |
 | `screenshots/3-mission.jpg` | Cargo Courier: low approach to the harbour pickup zone on the water, town, bridge, sailboat |
 | `screenshots/4-landing.jpg` | Dusk final approach to runway 36: approach lights, PAPI 2 white/2 red, flaps 30, gear down |
 
 ## Verification
 
-- `node shots.mjs`: four shots rendered with **zero console errors or warnings**; sizes 116–147 KB.
+- `node shots.mjs`: four shots rendered with **zero console errors or warnings**; all 1280×720, under 150 KB each.
 - Headless play test (normal page load, no staging): title → mission select → Cargo Courier take-off.
   Holding W raised throttle 0 → 0.96, the aircraft rolled to 27 m/s and lifted off with ArrowDown;
   G/F/C toggled wheels, flaps and camera; ArrowRight banked; pause froze the simulation; flying into the
@@ -89,11 +89,26 @@ npm i && node shots.mjs                # re-capture screenshots from the game's 
   low-end laptops (the "Performance" quality preset turns shadows off and lowers resolution).
 - The dossier text is capped at 160 KiB, so the last eight source files (world assembly, sky, ocean,
   landmarks, vegetation, menus, staging) are counted but not shown in the judge's outline.
-- Clouds are soft billboards; no true volumetrics. No AI traffic. Water landings do not model swell.
-- Mouse steering is simple pointer-offset steering; no gamepad support yet.
+- Clouds are soft billboards (now with warm sun-side rims); no true volumetrics. No AI traffic. Water
+  landings do not model swell.
+- Mouse steering is simple pointer-offset steering.
 
-## Ideas for v2
+## v2 polish pass (done)
 
-Gamepad and rudder pedals, career mode with a cargo economy and aircraft upgrades, night flying with
+- Atmosphere: cumulus with warm sun-side rims and warmer shadows; terrain blends meadow, grass,
+  rainforest and sun-dried slopes instead of hard bands; a soft cinematic vignette in flight.
+- Aircraft: bigger in the cover, cabin door panels with rivets, antenna, pitot tube, water rudders,
+  brighter nav-light glow; seaside gulls and lagoon sailboats near the opening ring.
+- HUD: speed/altitude tapes moved to the screen edges and the engine cluster to the bottom-left so
+  nothing covers the aircraft or the target; tape titles on pills; minimap wind/target labels in a
+  panel and shortened to fit; mission banner widens to fit its text.
+- Cover re-framed: ring dead ahead with the flight-path marker in its centre, Mount Ember behind it,
+  aircraft large in the lower third.
+- Gamepad support (standard mapping): sticks fly, triggers throttle, bumpers rudder, A flaps, B wheels,
+  X camera, Y engine, Menu pause, View help.
+
+## Ideas for v3
+
+Rudder pedals, career mode with a cargo economy and aircraft upgrades, night flying with
 instrument approaches, AI boats and aircraft, replays with a cinematic camera, weather fronts that move
 across the map, and a photo mode.

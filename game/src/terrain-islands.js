@@ -158,6 +158,8 @@ export function terrainSlopeAt(x, z, step = 6) {
   return Math.hypot(hx, hz) / (2 * step);
 }
 
+const terrainTint = new THREE.Color();
+
 function paintTerrainColour(colour, x, z, h, slope) {
   const n = fractalNoise2D(x * 0.004, z * 0.004, 3, 321);
   const fine = valueNoise2D(x * 0.05, z * 0.05, 4) * 0.5 + 0.5;
@@ -170,10 +172,15 @@ function paintTerrainColour(colour, x, z, h, slope) {
     if (h > 330 + n * 60) {
       set(volcanoDist < ISLANDS.emberPeak.craterRadius * 1.6 ? PALETTE.scorch : PALETTE.ash);
     } else if (slope > 0.85) set(PALETTE.cliff);
-    else if (slope > 0.55) set(PALETTE.rock);
-    else if (n > 0.18) set(PALETTE.jungle);
-    else if (n > -0.15) set(PALETTE.grassMid);
-    else set(PALETTE.grassLight);
+    else {
+      // Blend meadow, grass, rainforest and sun-dried slopes so hillsides read as varied, not banded.
+      const m = fractalNoise2D(x * 0.0021 + 7.3, z * 0.0021, 3, 777);
+      colour.setHex(PALETTE.grassLight).lerp(terrainTint.setHex(PALETTE.grassMid), smoothstep(-0.32, 0.0, n));
+      colour.lerp(terrainTint.setHex(PALETTE.jungle), smoothstep(0.08, 0.32, n));
+      colour.lerp(terrainTint.setHex(PALETTE.dryGrass), smoothstep(0.12, 0.45, m) * 0.65 * (1 - smoothstep(0.1, 0.3, n)));
+      colour.lerp(terrainTint.setHex(PALETTE.meadow), smoothstep(-0.25, -0.5, m) * 0.6);
+      colour.lerp(terrainTint.setHex(PALETTE.rock), smoothstep(0.5, 0.8, slope));
+    }
     if (h > 250 && h <= 330 + n * 60) colour.lerp(new THREE.Color(PALETTE.rock), smoothstep(250, 340, h));
   }
   colour.multiplyScalar(0.88 + fine * 0.24);

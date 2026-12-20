@@ -264,7 +264,7 @@ export function launchSailboats(seed) {
   const boats = [];
   const group = new THREE.Group();
   group.name = 'sailboats';
-  const anchors = [[HARBOUR.x + 350, HARBOUR.z + 150], [HARBOUR.x + 420, HARBOUR.z - 260], [-60, 1350], [2300, 300], [1900, -1100], [-1400, -100], [2400, 2200], [-200, 2300], [3300, 400]];
+  const anchors = [[720, 260], [1180, 60], [HARBOUR.x + 350, HARBOUR.z + 150], [HARBOUR.x + 420, HARBOUR.z - 260], [-60, 1350], [2300, 300], [1900, -1100], [-1400, -100], [2400, 2200], [-200, 2300], [3300, 400]];
   for (const [ax, az] of anchors) {
     const x = ax + rng.range(-80, 80), z = az + rng.range(-80, 80);
     if (terrainHeightAt(x, z) > -2) continue;
@@ -300,7 +300,7 @@ export function releaseGullFlocks(seed) {
     shader.vertexShader = 'uniform float flapTime;\n' + shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n transformed.y += abs(transformed.x) * sin(flapTime * 9.0 + float(gl_InstanceID) * 1.7) * 0.7;');
   };
-  const centres = [[HARBOUR.x + 80, 55, HARBOUR.z], [LIGHTHOUSE.x - 40, 95, LIGHTHOUSE.z + 30], [ISLANDS.beaconPoint.x - 200, 70, ISLANDS.beaconPoint.z + 250], [-300, 70, 1250]];
+  const centres = [[790, 196, -150], [HARBOUR.x + 80, 55, HARBOUR.z], [LIGHTHOUSE.x - 40, 95, LIGHTHOUSE.z + 30], [ISLANDS.beaconPoint.x - 200, 70, ISLANDS.beaconPoint.z + 250], [-300, 70, 1250]];
   const birds = [];
   for (const [cx, cy, cz] of centres) {
     for (let i = 0; i < 9; i++) birds.push({ cx, cy: cy + rng.range(-12, 12), cz, radius: rng.range(30, 80), speed: rng.range(0.25, 0.45), phase: rng.range(0, 6.28) });

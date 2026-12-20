@@ -427,7 +427,7 @@ export function buildCockpitInterior() {
   nose.position.set(0, 0.56, -3.3);
   const noseStripe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, 2.0), coral);
   noseStripe.position.set(0, 0.7, -3.3);
-  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.06, 2.3), new THREE.MeshStandardMaterial({ color: 0xe8dfcc, emissive: 0x6a5f50, roughness: 0.9 }));
+  const ceiling = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.06, 2.3), new THREE.MeshStandardMaterial({ color: 0xefe6d4, emissive: 0xa89a82, roughness: 0.9 }));
   ceiling.position.set(0, 1.2, -0.9);
   const ceilingEdge = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.12, 0.08), trim);
   ceilingEdge.position.set(0, 1.16, -2.0);

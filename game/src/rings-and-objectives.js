@@ -127,7 +127,7 @@ export function createZoneBeacon(position, colour, radius, label) {
   const root = new THREE.Group();
   const groundY = Math.max(0, terrainHeightAt(position.x, position.z)) + 0.4;
   root.position.set(position.x, groundY, position.z);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.86, radius, 64), new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(radius * 0.86, radius, 64), new THREE.MeshBasicMaterial({ color: colour, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2;
   const innerRing = new THREE.Mesh(new THREE.RingGeometry(radius * 0.38, radius * 0.46, 48), ring.material);
   innerRing.rotation.x = -Math.PI / 2;

@@ -101,6 +101,26 @@ function paintPropellerBlurTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
+function paintCabinDoorPanel() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256; canvas.height = 224;
+  const ctx = canvas.getContext('2d');
+  ctx.strokeStyle = 'rgba(30,36,48,0.75)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(18, 12, 220, 200, 22);
+  ctx.stroke();
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(18, 120); ctx.lineTo(238, 120); ctx.stroke();
+  ctx.fillStyle = 'rgba(30,36,48,0.8)';
+  ctx.fillRect(196, 132, 30, 9);
+  ctx.fillStyle = 'rgba(30,36,48,0.45)';
+  for (let x = 30; x < 230; x += 16) { ctx.beginPath(); ctx.arc(x, 4, 2.2, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.arc(x, 220, 2.2, 0, Math.PI * 2); ctx.fill(); }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function paintRegistrationDecal(text) {
   const canvas = document.createElement('canvas');
   canvas.width = 256; canvas.height = 64;
@@ -290,6 +310,18 @@ export function buildKittiwakeAircraft(envMap) {
     decal.position.set(side * 0.47, 0.58, 2.65);
     decal.rotation.y = side * (Math.PI / 2 - 0.1);
     root.add(decal);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.0, 0.86), new THREE.MeshStandardMaterial({ map: paintCabinDoorPanel(), transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2 }));
+    door.position.set(side * 0.762, 0.05, -0.95);
+    door.rotation.y = side * Math.PI / 2;
+    root.add(door);
+  }
+  const antenna = cylinderBetween(new THREE.Vector3(0, 1.22, -0.6), new THREE.Vector3(0, 1.62, -0.35), 0.02, dark);
+  const pitot = cylinderBetween(new THREE.Vector3(-4.6, 0.86, -2.2), new THREE.Vector3(-4.6, 0.86, -2.75), 0.025, dark);
+  root.add(antenna, pitot);
+  for (const side of [-1, 1]) {
+    const waterRudder = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.32, 0.26), dark);
+    waterRudder.position.set(side * 1.4, -1.82, 3.05);
+    root.add(waterRudder);
   }
 
   // Floats with retractable wheels.
@@ -319,8 +351,8 @@ export function buildKittiwakeAircraft(envMap) {
   root.add(cylinderBetween(new THREE.Vector3(1.4, -1.5, -2.2), new THREE.Vector3(-1.4, -1.5, 0.6), 0.035, dark));
 
   const navLights = createGlowLights([
-    { x: -7.05, y: wingY - 0.2, z: wingLeadZ + 0.4, colour: 0xff2a20, size: 0.75 },
-    { x: 7.05, y: wingY - 0.2, z: wingLeadZ + 0.4, colour: 0x28ff6a, size: 0.75 },
+    { x: -7.05, y: wingY - 0.2, z: wingLeadZ + 0.4, colour: 0xff2a20, size: 0.9 },
+    { x: 7.05, y: wingY - 0.2, z: wingLeadZ + 0.4, colour: 0x28ff6a, size: 0.9 },
     { x: 0, y: 0.6, z: 6.05, colour: 0xffffff, size: 0.6 },
     { x: -7.05, y: wingY - 0.2, z: wingLeadZ + 0.9, colour: 0xffffff, size: 1.0, blinkPhase: 0 },
     { x: 7.05, y: wingY - 0.2, z: wingLeadZ + 0.9, colour: 0xffffff, size: 1.0, blinkPhase: 0.06 },

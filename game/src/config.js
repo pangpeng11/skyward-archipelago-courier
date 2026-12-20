@@ -57,7 +57,7 @@ export const UNITS = { knots: 1.94384, feet: 3.28084, fpm: 196.85 };
 
 export const PALETTE = {
   sand: 0xe9d3a1, wetSand: 0xc8ae7c, grassLight: 0x8fbf4c, grassMid: 0x5f9a3a, jungle: 0x2f6b2e,
-  rock: 0x8b7865, cliff: 0x6d5d50, ash: 0x5b4a44, scorch: 0x352a27,
+  rock: 0x8b7865, cliff: 0x6d5d50, ash: 0x5b4a44, scorch: 0x352a27, dryGrass: 0xa8a352, meadow: 0x9cc65a,
   hudCyan: '#5ff4ff', hudAmber: '#ffbf47', hudRed: '#ff5a4f', hudGreen: '#7dff9a', hudGlass: 'rgba(8,16,26,0.62)',
 };
 
@@ -66,7 +66,7 @@ export const MOODS = {
   golden: {
     sunElevation: 13, sunAzimuth: 238, sunColor: 0xffc58a, sunIntensity: 2.6,
     zenith: 0x2f6fb3, horizon: 0xffc89a, haze: 0xf6c49b, ground: 0x7a6650, hemiSky: 0x9cc4ff,
-    fogDensity: 0.000085, exposure: 0.95, windowGlow: 0.25, cloudLit: 0xfff0dc, cloudShade: 0x9a8fa6,
+    fogDensity: 0.000085, exposure: 0.95, windowGlow: 0.25, cloudLit: 0xfff2de, cloudShade: 0xa48e98,
   },
   dusk: {
     sunElevation: 3.2, sunAzimuth: 196, sunColor: 0xff9a5c, sunIntensity: 2.0,
@@ -96,4 +96,5 @@ export const KEY_BINDINGS = [
   ['P / Esc', 'Pause'],
   ['R', 'Restart mission'],
   ['H', 'This help'],
+  ['Gamepad', 'Sticks fly · triggers throttle · A flaps · B wheels · X camera · Y engine'],
 ];

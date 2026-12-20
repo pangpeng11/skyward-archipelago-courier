@@ -31,6 +31,7 @@ node serve.ts  # then open http://localhost:8080
 | P / Esc | Pause |
 | R | Restart mission |
 | H | Help |
+| Gamepad | Sticks fly · triggers throttle · bumpers rudder · A flaps · B wheels · X camera · Y engine · Menu pause |
 
 ## Missions
 

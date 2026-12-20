@@ -127,8 +127,10 @@ function drawVerticalTape(ctx, x, cy, w, h, value, step, labelEvery, unit, title
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.roundRect(boxX, cy - 19, boxW, 38, 7); ctx.fill(); ctx.stroke();
   glowText(ctx, formatThousands(Math.max(options.clampZero ? 0 : -1e9, value)), boxX + boxW / 2, cy + 8, `bold 23px ${MONO}`, options.alert ? PALETTE.hudRed : '#ffffff', 'center', 6);
-  glowText(ctx, title, x + w / 2, cy - h / 2 - 10, `bold 12px ${SANS}`, PALETTE.hudAmber, 'center', 0);
-  glowText(ctx, unit, x + w / 2, cy + h / 2 + 18, `bold 12px ${SANS}`, 'rgba(200,235,245,0.85)', 'center', 0);
+  glassPanel(ctx, x + w / 2 - 44, cy - h / 2 - 28, 88, 22, 6);
+  glowText(ctx, title, x + w / 2, cy - h / 2 - 12, `bold 12px ${SANS}`, PALETTE.hudAmber, 'center', 0);
+  glassPanel(ctx, x + w / 2 - 30, cy + h / 2 + 5, 60, 20, 6);
+  glowText(ctx, unit, x + w / 2, cy + h / 2 + 19, `bold 11px ${SANS}`, 'rgba(210,240,250,0.95)', 'center', 0);
 }
 
 function drawVerticalSpeedBar(ctx, x, cy, h, fpm) {
@@ -243,7 +245,11 @@ export function drawEngineCluster(ctx, cx, y, sim) {
 
 export function drawMissionBanner(ctx, x, y, banner) {
   if (!banner) return;
-  const w = 330, h = banner.progress ? 104 : 84;
+  ctx.font = `600 16px ${SANS}`;
+  const objectiveWidth = ctx.measureText(banner.objective).width;
+  ctx.font = `13px ${SANS}`;
+  const detailWidth = banner.detail ? ctx.measureText(banner.detail).width : 0;
+  const w = Math.max(330, Math.ceil(Math.max(objectiveWidth, detailWidth)) + 40), h = banner.progress ? 104 : 84;
   glassPanel(ctx, x, y, w, h, 10);
   ctx.fillStyle = PALETTE.hudAmber;
   ctx.fillRect(x, y + 10, 4, h - 20);
@@ -304,8 +310,14 @@ export function drawMinimap(ctx, cx, cy, r, sim, chart, target, wind) {
   ctx.shadowBlur = 8;
   ctx.beginPath(); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx - 7, cy + 8); ctx.lineTo(cx, cy + 4); ctx.lineTo(cx + 7, cy + 8); ctx.fill();
   ctx.shadowBlur = 0;
-  if (wind) glowText(ctx, `WIND ${String(wind.fromDeg).padStart(3, '0')}°/${wind.knots}KT`, cx, cy + r + 24, `bold 12px ${MONO}`, 'rgba(200,235,245,0.9)', 'center', 0);
-  if (target) glowText(ctx, `${target.label}  ${(target.distance / 1000).toFixed(1)} km`, cx, cy + r + 42, `bold 13px ${MONO}`, '#ff9ae6', 'center', 4);
+  glassPanel(ctx, cx - r - 6, cy + r + 12, (r + 6) * 2, target ? 46 : 26, 8);
+  if (wind) glowText(ctx, `WIND ${String(wind.fromDeg).padStart(3, '0')}°/${wind.knots}KT`, cx, cy + r + 30, `bold 12px ${MONO}`, 'rgba(210,240,250,0.95)', 'center', 0);
+  if (target) {
+    ctx.font = `bold 12px ${MONO}`;
+    let label = `${target.label} ${(target.distance / 1000).toFixed(1)}km`;
+    while (ctx.measureText(label).width > r * 2 && label.includes(' ')) label = label.replace(/^\S+ /, '');
+    glowText(ctx, label, cx, cy + r + 48, `bold 12px ${MONO}`, '#ffaaee', 'center', 3);
+  }
 }
 
 function drawTargetBrackets(ctx, hud, target) {
@@ -385,12 +397,22 @@ function drawMessages(ctx, hud, width, height, dt) {
   });
 }
 
+// Darkens the frame edges a touch so the eye settles on the aircraft and the horizon.
+function drawCinematicVignette(ctx, width, height) {
+  const g = ctx.createRadialGradient(width / 2, height * 0.48, Math.min(width, height) * 0.38, width / 2, height * 0.48, Math.hypot(width, height) * 0.62);
+  g.addColorStop(0, 'rgba(10,6,20,0)');
+  g.addColorStop(1, 'rgba(10,6,20,0.38)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, width, height);
+}
+
 export function drawFlightHud(hud, view, dt) {
   const { ctx } = hud;
   const s = hud.scale;
   ctx.setTransform(hud.pixelRatio, 0, 0, hud.pixelRatio, 0, 0);
   ctx.clearRect(0, 0, hud.width, hud.height);
   if (!view.visible) return;
+  drawCinematicVignette(ctx, hud.width, hud.height);
   const { sim } = view;
   const W = hud.width / s, H = hud.height / s;
   ctx.setTransform(hud.pixelRatio * s, 0, 0, hud.pixelRatio * s, 0, 0);
@@ -406,11 +428,11 @@ export function drawFlightHud(hud, view, dt) {
     glowText(ctx, formatThousands(feet), W / 2 + 122, 94, `bold 24px ${MONO}`, '#ffffff', 'center', 6);
     glowText(ctx, 'FT', W / 2 + 190, 93, `bold 12px ${SANS}`, PALETTE.hudAmber, 'right', 0);
   } else {
-    drawVerticalTape(ctx, W / 2 - 420, H * 0.47, 88, 290, knots, 5, 2, 'KNOTS', 'AIRSPEED', { side: 'left', clampZero: true, redBelow: 52, alert: sim.stallWarning });
-    drawVerticalTape(ctx, W / 2 + 330, H * 0.47, 96, 290, feet, 50, 2, 'FEET', 'ALTITUDE', { side: 'right', clampZero: true });
-    drawVerticalSpeedBar(ctx, W / 2 + 436, H * 0.47, 200, sim.verticalSpeed * UNITS.fpm);
+    drawVerticalTape(ctx, 34, H * 0.58, 86, 250, knots, 5, 2, 'KNOTS', 'AIRSPEED', { side: 'left', clampZero: true, redBelow: 52, alert: sim.stallWarning });
+    drawVerticalTape(ctx, W - 150, H * 0.58, 94, 250, feet, 50, 2, 'FEET', 'ALTITUDE', { side: 'right', clampZero: true });
+    drawVerticalSpeedBar(ctx, W - 44, H * 0.58, 180, sim.verticalSpeed * UNITS.fpm);
     drawFlightPathMarker(ctx, view.flightPathPoint && { x: view.flightPathPoint.x / s, y: view.flightPathPoint.y / s });
-    drawEngineCluster(ctx, W / 2, H - 110, sim);
+    drawEngineCluster(ctx, 320, H - 101, sim); // bottom-left, clear of the aircraft in the chase view
   }
   if (view.target && view.target.screen) {
     const t = { ...view.target, screen: { ...view.target.screen, x: view.target.screen.x / s, y: view.target.screen.y / s } };
@@ -420,5 +442,5 @@ export function drawFlightHud(hud, view, dt) {
   drawMinimap(ctx, W - 112, 112, 88, sim, view.chart, view.target, view.wind);
   drawWarnings(ctx, W / 2, view.cameraMode === 'cockpit' ? 118 : 96, view.warnings, view.time);
   drawMessages(ctx, hud, W, H, dt);
-  if (view.hint) glowText(ctx, view.hint, 20, H - 18, `12px ${SANS}`, 'rgba(220,240,250,0.7)', 'left', 0);
+  if (view.hint && view.cameraMode !== 'cockpit') glowText(ctx, view.hint, W - 20, H - 16, `12px ${SANS}`, 'rgba(220,240,250,0.75)', 'right', 0);
 }

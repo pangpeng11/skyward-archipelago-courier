@@ -35,6 +35,7 @@ const cloudVertexShader = /* glsl */`
   varying float vSunFacing;
   varying float vFade;
   varying float vFogDepth;
+  varying float vSunSide;
   uniform vec3 sunDirection;
   void main() {
     vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
@@ -44,6 +45,8 @@ const cloudVertexShader = /* glsl */`
     vec3 world = puffCentre + (right * corner.x + up * corner.y) * puffShape.x;
     vec4 mvPosition = viewMatrix * vec4(world, 1.0);
     gl_Position = projectionMatrix * mvPosition;
+    vec3 sunView = (viewMatrix * vec4(sunDirection, 0.0)).xyz;
+    vSunSide = dot(normalize(corner + vec2(1e-4)), normalize(sunView.xy + vec2(1e-4))) * min(length(corner) * 2.0, 1.0);
     vUv = uv;
     vBrightness = puffShape.z;
     vHeightLight = clamp(position.y + 0.5, 0.0, 1.0);
@@ -68,6 +71,7 @@ const cloudFragmentShader = /* glsl */`
   varying float vSunFacing;
   varying float vFade;
   varying float vFogDepth;
+  varying float vSunSide;
   void main() {
     vec4 puff = texture2D(puffMap, vUv);
     float alpha = puff.a * opacity * vFade;
@@ -75,6 +79,9 @@ const cloudFragmentShader = /* glsl */`
     float light = clamp(vHeightLight * 0.85 + vBrightness * 0.35, 0.0, 1.0);
     vec3 colour = mix(shadeColour, litColour, light);
     colour += sunColour * pow(vSunFacing, 8.0) * (1.0 - puff.a) * 1.4;
+    float rim = smoothstep(0.15, 0.95, vSunSide) * (1.0 - puff.a * 0.6);
+    colour = mix(colour, litColour * 1.1 + sunColour * 0.45, rim * 0.7);
+    colour += sunColour * 0.08 * (1.0 - light);
     float haze = 1.0 - exp(-pow(vFogDepth * hazeDensity, 2.0));
     colour = mix(colour, hazeColour, clamp(haze, 0.0, 0.92));
     gl_FragColor = vec4(colour, alpha);
