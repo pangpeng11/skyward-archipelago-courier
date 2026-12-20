@@ -112,15 +112,52 @@ export function pulseRing(ring, time) {
   ring.inner.material.opacity = 0.05 + Math.sin(time * 4) * 0.02;
 }
 
-// True when the aircraft crossed the ring's plane inside its radius between two positions.
-export function didFlyThroughRing(ring, from, to) {
+// When the aircraft crossed the ring's plane inside its radius, returns how far off-centre it was
+// (0 = dead centre, 1 = brushing the rim); otherwise null.
+export function measureRingPass(ring, from, to) {
   const normal = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), -THREE.MathUtils.degToRad(ring.headingDeg));
   const d0 = from.clone().sub(ring.position).dot(normal);
   const d1 = to.clone().sub(ring.position).dot(normal);
-  if (Math.sign(d0) === Math.sign(d1)) return false;
+  if (Math.sign(d0) === Math.sign(d1)) return null;
   const t = d0 / (d0 - d1);
-  const hit = from.clone().lerp(to, t);
-  return hit.distanceTo(ring.position) < ring.radius * 0.97;
+  const offset = from.clone().lerp(to, t).distanceTo(ring.position) / ring.radius;
+  return offset < 0.97 ? offset : null;
+}
+
+function buildStarGeometry() {
+  const shape = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 === 0 ? 1 : 0.45;
+    if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r); else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  shape.closePath();
+  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.1, bevelSegments: 1 });
+  g.center();
+  return g;
+}
+
+const starAssets = { geometry: null, material: null, glow: null };
+
+// A spinning golden star with a halo, hung over a landmark for Free Flight collectors.
+export function createCollectibleStar(position, label) {
+  starAssets.geometry ??= buildStarGeometry();
+  starAssets.material ??= new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.82, 0.3).multiplyScalar(1.6) });
+  starAssets.glow ??= createRimGlowMaterial(0xffc04a, 0.9);
+  const root = new THREE.Group();
+  root.position.copy(position);
+  const star = new THREE.Mesh(starAssets.geometry, starAssets.material);
+  star.scale.setScalar(7);
+  const halo = new THREE.Mesh(new THREE.SphereGeometry(9, 16, 12), starAssets.glow);
+  halo.renderOrder = 7;
+  const pillar = createLightPillar(0xffd27a, 3, 400);
+  pillar.position.y = -position.y;
+  root.add(star, halo, pillar);
+  return { root, star, position: position.clone(), label, collected: false };
+}
+
+export function spinCollectibleStar(entry, time) {
+  entry.star.rotation.y = time * 1.6;
+  entry.star.position.y = Math.sin(time * 2 + entry.position.x) * 1.2;
 }
 
 export function createZoneBeacon(position, colour, radius, label) {

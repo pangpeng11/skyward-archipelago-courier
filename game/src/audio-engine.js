@@ -239,9 +239,12 @@ function tone(audio, frequency, { duration = 0.4, type = 'sine', level = 0.2, de
   osc.stop(t + duration + 0.05);
 }
 
-export function playRingChime(audio) {
+// Ring chime arpeggio: each clean pass in a combo lifts it a step and adds a note on top.
+export function playRingChime(audio, combo = 0) {
   if (!audio.started) return;
-  [74, 78, 81, 86].forEach((n, i) => tone(audio, midiToHz(n), { duration: 1.1, type: 'triangle', level: 0.16, delay: i * 0.06 }));
+  const lift = [0, 2, 4, 7, 9, 12][Math.min(combo, 5)];
+  const notes = [74, 78, 81, 86, 90, 93].slice(0, 4 + Math.min(combo, 2));
+  notes.forEach((n, i) => tone(audio, midiToHz(n + lift), { duration: 1.1, type: 'triangle', level: 0.15, delay: i * 0.055 }));
 }
 
 export function playObjectiveFanfare(audio) {

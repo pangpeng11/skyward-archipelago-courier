@@ -26,7 +26,8 @@ export function createFlightState() {
     angleOfAttack: 0, sideslip: 0, gLoad: 1, buffet: 0, stalled: false, stallWarning: false,
     heading: 0, pitch: 0, bank: 0,
     crashed: null, lastTouchdown: null, frozen: false,
-    stats: { maxSpeed: 0, maxAltitude: 0, distance: 0, flightTime: 0, landings: 0, splashdowns: 0 },
+    stats: { maxSpeed: 0, maxAltitude: 0, distance: 0, flightTime: 0, landings: 0, splashdowns: 0, stallTime: 0, peakG: 1, roughTime: 0 },
+    cargoCondition: 1,
     events: [],
     axes: { forward: new THREE.Vector3(), up: new THREE.Vector3(), right: new THREE.Vector3() },
   };
@@ -70,11 +71,16 @@ function liftCoefficient(alpha, flaps) {
   return peak * Math.max(0.42, 1 - (a - stall) * 3.2);
 }
 
+// Expo response: small inputs give fine corrections, full deflection still reaches full authority.
+export function shapeStickResponse(input) {
+  return input * (0.35 + 0.65 * input * input);
+}
+
 function steerControlSurfaces(sim, dt) {
   const c = sim.controls;
-  c.elevatorDeflection = dampTowards(c.elevatorDeflection, c.pitchInput, 9, dt);
-  c.aileronDeflection = dampTowards(c.aileronDeflection, c.rollInput, 9, dt);
-  c.rudderDeflection = dampTowards(c.rudderDeflection, c.yawInput, 7, dt);
+  c.elevatorDeflection = dampTowards(c.elevatorDeflection, shapeStickResponse(c.pitchInput), 9, dt);
+  c.aileronDeflection = dampTowards(c.aileronDeflection, shapeStickResponse(c.rollInput), 9, dt);
+  c.rudderDeflection = dampTowards(c.rudderDeflection, shapeStickResponse(c.yawInput), 7, dt);
 }
 
 function runEngine(sim, dt) {
@@ -341,6 +347,9 @@ export function stepFlightModel(sim, frameDt, env) {
   const s = sim.stats;
   s.flightTime += frameDt;
   s.maxSpeed = Math.max(s.maxSpeed, sim.airspeed);
+  if (sim.stalled) s.stallTime += frameDt;
+  if (!sim.onGround) s.peakG = Math.max(s.peakG, Math.abs(sim.gLoad));
+  if (!sim.onGround && Math.abs(sim.gLoad) > 2.6) s.roughTime += frameDt;
   s.maxAltitude = Math.max(s.maxAltitude, sim.position.y);
   s.distance += sim.groundSpeed * frameDt;
 }

@@ -1,7 +1,7 @@
 // The four sorties. Each mission sets the weather, places the aircraft, drives its own phases
 // and reports its target, banner and outcome to the game session. Best results persist.
 import { RUNWAY, LIGHTHOUSE, AIRCRAFT_SPEC } from './config.js';
-import { createObjectiveRing, setRingState, pulseRing, didFlyThroughRing, createZoneBeacon, createStrandedBoat } from './rings-and-objectives.js';
+import { createObjectiveRing, setRingState, pulseRing, measureRingPass, createZoneBeacon, createStrandedBoat, createCollectibleStar, spinCollectibleStar } from './rings-and-objectives.js';
 import { terrainHeightAt } from './terrain-islands.js';
 import { clamp } from './rng.js';
 
@@ -33,6 +33,23 @@ function landingBonus(sim) {
   return sim.lastTouchdown ? [0, 300, 700, 1200][sim.lastTouchdown.quality] : 0;
 }
 
+// Flying quality from the flight log: damage, time spent stalled or over-g, and the last touchdown.
+function smoothnessFromFlight(sim) {
+  const landingPenalty = sim.lastTouchdown ? (3 - sim.lastTouchdown.quality) * 7 : 0;
+  return clamp(100 - sim.damage * 0.8 - sim.stats.stallTime * 9 - sim.stats.roughTime * 6 - landingPenalty, 0, 100);
+}
+
+function timeComponent(seconds, perfect, slowest) {
+  return clamp((slowest - seconds) / (slowest - perfect), 0, 1) * 100;
+}
+
+// Blends time, smoothness and accuracy (0-100 each) into an S/A/B/C grade for the debrief.
+export function gradeSortie(parts) {
+  const total = parts.time * 0.4 + parts.smoothness * 0.3 + parts.accuracy * 0.3;
+  const grade = total >= 88 ? 'S' : total >= 72 ? 'A' : total >= 55 ? 'B' : 'C';
+  return { grade, total: Math.round(total), parts: { time: Math.round(parts.time), smoothness: Math.round(parts.smoothness), accuracy: Math.round(parts.accuracy) } };
+}
+
 export function medalForScore(score, thresholds) {
   if (score >= thresholds[0]) return 'gold';
   if (score >= thresholds[1]) return 'silver';
@@ -59,8 +76,9 @@ function buildRingRun(ctx) {
     setRingState(ring, i === 0 ? 'next' : 'later');
     return ring;
   });
-  let next = 0, elapsed = 0;
+  let next = 0, elapsed = 0, combo = 0, bestCombo = 0, ringPoints = 0, offsetSum = 0;
   const last = new THREE.Vector3().copy(ctx.sim.position);
+  const comboMultiplier = () => Math.min(3, 1 + combo * 0.25);
   return {
     rings,
     get nextIndex() { return next; },
@@ -68,20 +86,27 @@ function buildRingRun(ctx) {
     update(dt, sim, time) {
       elapsed += dt;
       rings.forEach((r) => pulseRing(r, time));
-      if (next < rings.length && didFlyThroughRing(rings[next], last, sim.position)) {
+      const offset = next < rings.length ? measureRingPass(rings[next], last, sim.position) : null;
+      if (offset !== null) {
+        // Clean passes near the centre build a combo; a rim-brushing pass breaks it.
+        combo = offset < 0.55 ? combo + 1 : 0;
+        bestCombo = Math.max(bestCombo, combo);
+        offsetSum += offset;
+        ringPoints += Math.round(150 * comboMultiplier());
         ctx.effects.ringBurst(rings[next].position);
-        ctx.effects.ringChime();
+        ctx.effects.ringChime(combo);
         setRingState(rings[next], 'passed');
         next++;
         if (next < rings.length) {
           setRingState(rings[next], 'next');
-          ctx.message(`RING ${next}/${rings.length}  ·  ${formatClock(elapsed)}`, '#ffd27a');
+          ctx.message(combo > 1 ? `CLEAN ×${comboMultiplier().toFixed(2)}  ·  RING ${next}/${rings.length}` : combo === 0 ? `OFF CENTRE · COMBO LOST  ·  ${formatClock(elapsed)}` : `RING ${next}/${rings.length}  ·  ${formatClock(elapsed)}`, combo === 0 ? '#ffbf47' : '#ffd27a');
         }
       }
       last.copy(sim.position);
       if (next >= rings.length) {
-        const score = Math.round(Math.max(0, 12000 - elapsed * 22) + sim.fuel * 1500 + (100 - sim.damage) * 15);
-        return { success: true, headline: 'Course complete', score, time: elapsed, details: [['Course time', formatClock(elapsed)], ['Rings', `${rings.length}/${rings.length}`]] };
+        const score = Math.round(Math.max(0, 12000 - elapsed * 22) + sim.fuel * 1500 + (100 - sim.damage) * 15 + ringPoints + ctx.bonusPoints());
+        const grading = gradeSortie({ time: timeComponent(elapsed, 240, 420), smoothness: smoothnessFromFlight(sim), accuracy: 100 * (1 - offsetSum / rings.length) });
+        return { success: true, headline: 'Course complete', score, time: elapsed, grading, details: [['Course time', formatClock(elapsed)], ['Ring points', `${ringPoints} (best combo ×${(1 + Math.min(8, bestCombo) * 0.25).toFixed(2)})`]] };
       }
       return null;
     },
@@ -90,7 +115,8 @@ function buildRingRun(ctx) {
       return { x: r.position.x, y: r.position.y, z: r.position.z, label: r.label };
     },
     banner() {
-      return { title: 'Ring Run', objective: next === 12 ? 'Thread ring 13 under the bridge' : `Fly through ring ${next + 1} of ${rings.length}`, timer: formatClock(elapsed), detail: 'Hold your line — throttle for the climbs', progress: { done: next, total: rings.length } };
+      const detail = combo > 0 ? `Combo ×${comboMultiplier().toFixed(2)} · ${combo} clean in a row` : 'Thread the centre to build a combo';
+      return { title: 'Ring Run', objective: next === 12 ? 'Thread ring 13 under the bridge' : `Fly through ring ${next + 1} of ${rings.length}`, timer: formatClock(elapsed), detail, progress: { done: next, total: rings.length } };
     },
     elapsed: () => elapsed,
   };
@@ -104,7 +130,7 @@ function buildCargoCourier(ctx) {
   const runway = createZoneBeacon(runwayThreshold36().setY(0).add(new THREE.Vector3(0, 0, -300)), 0x7dff9a, 30, 'GULL KEY 36');
   ctx.group.add(pickup.root, drop.root, runway.root);
   drop.root.visible = runway.root.visible = false;
-  let phase = 'toHarbour', elapsed = 0, loadTimer = 0, accuracy = null;
+  let phase = 'toHarbour', elapsed = 0, loadTimer = 0, accuracy = null, deliveredCondition = 1;
   const crate = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), new THREE.MeshStandardMaterial({ color: 0xd2583c, roughness: 0.8 }));
   const chute = new THREE.Mesh(new THREE.SphereGeometry(3.2, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xffd27a, side: THREE.DoubleSide }));
@@ -137,8 +163,9 @@ function buildCargoCourier(ctx) {
         if (sim.groundSpeed > 8) phase = 'toHarbour';
         else if (loadTimer <= 0) {
           sim.cargo = true;
+          sim.cargoCondition = 1;
           ctx.effects.fanfare();
-          ctx.message('CARGO LOADED  ·  +420 kg', '#4dd2ff');
+          ctx.message('CARGO LOADED  ·  +420 kg · FLY GENTLY', '#4dd2ff');
           this.setPhase('toDrop');
         }
       }
@@ -151,14 +178,16 @@ function buildCargoCourier(ctx) {
           crate.position.y = ground + 0.8;
           accuracy = Math.hypot(crate.position.x - dropPos.x, crate.position.z - dropPos.z);
           if (accuracy > drop.radius * 1.6) return { success: false, headline: 'Cargo lost', reason: `The crate landed ${Math.round(accuracy)} m from the drop zone`, score: 0, time: elapsed };
-          ctx.message(accuracy < 10 ? 'BULLSEYE DROP!' : `DELIVERED  ·  ${Math.round(accuracy)} m from centre`, '#ffd27a');
+          deliveredCondition = sim.cargoCondition;
+          ctx.message(accuracy < 10 ? `BULLSEYE DROP!  ·  CARGO ${Math.round(deliveredCondition * 100)}%` : `DELIVERED  ·  ${Math.round(accuracy)} m  ·  CARGO ${Math.round(deliveredCondition * 100)}%`, '#ffd27a');
           ctx.effects.fanfare();
           this.setPhase('toRunway');
         }
       }
       if (phase === 'toRunway' && isStoppedOnRunway(sim)) {
-        const score = Math.round(Math.max(0, 9000 - elapsed * 15) + Math.max(0, 40 - accuracy) * 60 + landingBonus(sim) + (100 - sim.damage) * 10);
-        return { success: true, headline: 'Delivery complete', score, time: elapsed, details: [['Sortie time', formatClock(elapsed)], ['Drop accuracy', `${Math.round(accuracy)} m`], ['Landing', sim.lastTouchdown?.rating ?? '—']] };
+        const score = Math.round(Math.max(0, 9000 - elapsed * 15) + Math.max(0, 40 - accuracy) * 60 + landingBonus(sim) + (100 - sim.damage) * 10 + deliveredCondition * 2000 + ctx.bonusPoints());
+        const grading = gradeSortie({ time: timeComponent(elapsed, 240, 600), smoothness: smoothnessFromFlight(sim) * 0.5 + deliveredCondition * 50, accuracy: clamp(1 - accuracy / 40, 0, 1) * 100 });
+        return { success: true, headline: 'Delivery complete', score, time: elapsed, grading, details: [['Sortie time', formatClock(elapsed)], ['Drop accuracy', `${Math.round(accuracy)} m`], ['Cargo condition', `${Math.round(deliveredCondition * 100)}%`], ['Landing', sim.lastTouchdown?.rating ?? '—']] };
       }
       return null;
     },
@@ -171,7 +200,7 @@ function buildCargoCourier(ctx) {
         toHarbour: 'Land on the water at Port Coral pier', loading: `Loading cargo… ${Math.max(0, loadTimer).toFixed(1)}s`,
         toDrop: 'Drop the crate on Beacon Point (Space)', falling: 'Cargo away…', toRunway: 'Return and land on runway 36',
       }[phase];
-      const detail = { toHarbour: 'Wheels UP for water · slow to under 12 kt', toDrop: 'Low and slow: under 150 ft, steady wings', toRunway: 'Wheels DOWN · follow the PAPI lights' }[phase] ?? '';
+      const detail = { toHarbour: 'Wheels UP for water · slow to under 12 kt', toDrop: `Cargo ${Math.round(ctx.sim.cargoCondition * 100)}% · under 150 ft, steady wings`, toRunway: 'Wheels DOWN · follow the PAPI lights' }[phase] ?? '';
       return { title: 'Cargo Courier', objective, timer: formatClock(elapsed), detail, progress: { done: { toHarbour: 0, loading: 0, toDrop: 1, falling: 1, toRunway: 2 }[phase], total: 3 } };
     },
     elapsed: () => elapsed,
@@ -186,7 +215,7 @@ function buildStormRescue(ctx) {
   const runway = createZoneBeacon(runwayThreshold36().setY(0).add(new THREE.Vector3(0, 0, -300)), 0x7dff9a, 30, 'GULL KEY 36');
   ctx.group.add(boat.root, runway.root);
   runway.root.visible = false;
-  let phase = 'search', elapsed = 0, boardTimer = 0;
+  let phase = 'search', elapsed = 0, boardTimer = 0, landingDistance = 160;
   const timeLimit = 480;
   return {
     boat,
@@ -196,12 +225,13 @@ function buildStormRescue(ctx) {
       ctx.setStorm(clamp(0.35 + elapsed / 300, 0.35, 1));
       ctx.effects.flareSmoke(boat.flareOrigin, dt);
       const near = Math.hypot(sim.position.x - bx, sim.position.z - bz);
-      if (phase === 'search' && sim.onGround && sim.surface === 'water' && near < 160 && sim.groundSpeed < 5) { phase = 'boarding'; boardTimer = 4; }
+      if (phase === 'search' && sim.onGround && sim.surface === 'water' && near < 160 && sim.groundSpeed < 5) { phase = 'boarding'; boardTimer = 4; landingDistance = near; }
       if (phase === 'boarding') {
         boardTimer -= dt;
         if (sim.groundSpeed > 8) phase = 'search';
         else if (boardTimer <= 0) {
           sim.cargo = true;
+          sim.cargoCondition = 1;
           phase = 'return';
           runway.root.visible = true;
           ctx.effects.fanfare();
@@ -209,8 +239,9 @@ function buildStormRescue(ctx) {
         }
       }
       if (phase === 'return' && isStoppedOnRunway(sim)) {
-        const score = Math.round(Math.max(0, 11000 - elapsed * 14) + landingBonus(sim) + (100 - sim.damage) * 12 + sim.fuel * 800);
-        return { success: true, headline: 'Crew rescued', score, time: elapsed, details: [['Rescue time', formatClock(elapsed)], ['Landing', sim.lastTouchdown?.rating ?? '—']] };
+        const score = Math.round(Math.max(0, 11000 - elapsed * 14) + landingBonus(sim) + (100 - sim.damage) * 12 + sim.fuel * 800 + sim.cargoCondition * 1500 + ctx.bonusPoints());
+        const grading = gradeSortie({ time: timeComponent(elapsed, 200, 480), smoothness: smoothnessFromFlight(sim) * 0.6 + sim.cargoCondition * 40, accuracy: clamp(1 - landingDistance / 160, 0, 1) * 100 });
+        return { success: true, headline: 'Crew rescued', score, time: elapsed, grading, details: [['Rescue time', formatClock(elapsed)], ['Splashdown', `${Math.round(landingDistance)} m from the boat`], ['Survivor comfort', `${Math.round(sim.cargoCondition * 100)}%`], ['Landing', sim.lastTouchdown?.rating ?? '—']] };
       }
       if (elapsed > timeLimit) return { success: false, headline: 'The storm closed in', reason: 'The rescue window passed before the crew reached Gull Key', score: 0, time: elapsed };
       return null;
@@ -222,43 +253,56 @@ function buildStormRescue(ctx) {
     },
     banner() {
       const objective = { search: 'Find the boat and land beside it', boarding: `Taking survivors aboard… ${Math.max(0, boardTimer).toFixed(1)}s`, return: 'Fly the survivors home to runway 36' }[phase];
-      return { title: 'Storm Rescue', objective, timer: formatClock(Math.max(0, timeLimit - elapsed)), detail: phase === 'search' ? 'Follow the orange flare · wheels UP for water' : 'Gusts building — keep your speed up', progress: { done: phase === 'search' ? 0 : phase === 'boarding' ? 1 : 2, total: 3 } };
+      return { title: 'Storm Rescue', objective, timer: formatClock(Math.max(0, timeLimit - elapsed)), detail: phase === 'search' ? 'Follow the orange flare · wheels UP for water' : `Survivors ${Math.round(ctx.sim.cargoCondition * 100)}% · gusts will shove you — keep speed up`, progress: { done: phase === 'search' ? 0 : phase === 'boarding' ? 1 : 2, total: 3 } };
     },
     elapsed: () => elapsed,
   };
 }
 
+const STAR_POSITIONS = [
+  [3180, 120, -760, 'LIGHTHOUSE'], [-150, 780, -1900, 'CRATER'], [-45, 24, 1050, 'BRIDGE GAP'], [-560, 70, 1330, 'HARBOUR'],
+  [-2650, 330, -1050, 'TURBINES'], [1000, 45, 1500, 'RUNWAY'], [1700, 140, -2650, 'OUTER ISLET'], [-313, 165, 1050, 'BRIDGE TOWER'],
+];
+
 function buildFreeFlight(ctx) {
-  const sights = [
-    { label: 'Beacon Point lighthouse', test: (p) => Math.hypot(p.x - LIGHTHOUSE.x, p.z - LIGHTHOUSE.z) < 260 && p.y < 260, x: LIGHTHOUSE.x, z: LIGHTHOUSE.z },
-    { label: 'Mount Ember crater', test: (p) => Math.hypot(p.x + 150, p.z + 1900) < 260 && p.y < 950, x: -150, z: -1900 },
-    { label: 'Under the Coral Strait bridge', test: (p) => Math.abs(p.z - 1050) < 15 && p.x > -560 && p.x < 470 && p.y < 44, x: -45, z: 1050 },
-    { label: 'Port Coral harbour', test: (p) => Math.hypot(p.x - ctx.world.pierEnd.x, p.z - ctx.world.pierEnd.z) < 320 && p.y < 160, x: ctx.world.pierEnd.x, z: ctx.world.pierEnd.z },
-    { label: 'Windrow turbines', test: (p) => Math.hypot(p.x + 2650, p.z + 1050) < 650 && p.y < 380, x: -2650, z: -1050 },
-  ];
-  const found = new Set();
-  let elapsed = 0;
+  const stars = STAR_POSITIONS.map(([x, y, z, label]) => {
+    const star = createCollectibleStar(new THREE.Vector3(x, y, z), label);
+    ctx.group.add(star.root);
+    return star;
+  });
+  let elapsed = 0, collected = 0;
+  const nextStar = (from) => stars.filter((s) => !s.collected).sort((a, b) => a.position.distanceTo(from) - b.position.distanceTo(from))[0];
   return {
-    update(dt, sim) {
+    stars,
+    update(dt, sim, time) {
       elapsed += dt;
-      sights.forEach((s, i) => {
-        if (!found.has(i) && s.test(sim.position)) {
-          found.add(i);
-          ctx.effects.fanfare();
-          ctx.message(`SIGHT LOGGED  ·  ${s.label.toUpperCase()}`, '#7dff9a');
+      for (const star of stars) {
+        spinCollectibleStar(star, time);
+        if (!star.collected && star.position.distanceTo(sim.position) < 24) {
+          star.collected = true;
+          star.root.visible = false;
+          collected++;
+          ctx.effects.ringBurst(star.position);
+          ctx.effects.ringChime(collected);
+          ctx.message(`STAR ${collected}/${stars.length}  ·  ${star.label}`, '#ffd27a');
         }
-      });
+      }
+      if (collected === stars.length) {
+        const score = Math.round(Math.max(0, 14000 - elapsed * 10) + (100 - sim.damage) * 15 + ctx.bonusPoints());
+        const grading = gradeSortie({ time: timeComponent(elapsed, 420, 1200), smoothness: smoothnessFromFlight(sim), accuracy: 100 });
+        return { success: true, headline: 'Every star collected', score, time: elapsed, grading, details: [['Tour time', formatClock(elapsed)], ['Stars', `${collected}/${stars.length}`]] };
+      }
       return null;
     },
     target() {
-      const next = sights.find((_, i) => !found.has(i));
-      return next ? { x: next.x, y: 120, z: next.z, label: next.label.split(' ')[0].toUpperCase() } : null;
+      const next = nextStar(ctx.sim.position);
+      return next ? { x: next.position.x, y: next.position.y, z: next.position.z, label: `STAR · ${next.label}` } : null;
     },
     banner() {
-      const next = sights.find((_, i) => !found.has(i));
-      return { title: 'Free Flight', objective: next ? `Sightseeing: ${next.label}` : 'Every sight logged — enjoy the sky', timer: formatClock(elapsed), detail: 'Shut down (I) on runway or water to refuel', progress: { done: found.size, total: sights.length } };
+      const next = nextStar(ctx.sim.position);
+      return { title: 'Free Flight', objective: next ? `Collect the star over the ${next.label.toLowerCase()}` : 'Every star collected', timer: formatClock(elapsed), detail: `${collected}/${stars.length} stars · shut down (I) on runway or water to refuel`, progress: { done: collected, total: stars.length } };
     },
-    summary: () => ({ found: found.size, total: sights.length }),
+    summary: () => ({ found: collected, total: stars.length }),
     elapsed: () => elapsed,
   };
 }
@@ -287,8 +331,8 @@ export const MISSIONS = [
   },
   {
     id: 'free-flight', title: 'Free Flight', tagline: 'Golden hour, no clock',
-    briefing: 'The sky is yours. Log the five sights of the archipelago, practise water landings, or just watch the sun go down over Mount Ember.',
-    mood: 'golden', storm: 0, fuel: 1, medals: [5, 3, 1],
+    briefing: 'The sky is yours. Eight glowing stars hang over the landmarks — collect them all, practise water landings, or just watch the sun go down over Mount Ember.',
+    mood: 'golden', storm: 0, fuel: 1, medals: [8, 5, 2],
     start: { position: runwayThreshold36(), headingDeg: 0, speed: 0, onGround: true, gearDown: true, throttle: 0 },
     build: buildFreeFlight,
   },

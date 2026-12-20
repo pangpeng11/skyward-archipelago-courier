@@ -398,6 +398,17 @@ function drawMessages(ctx, hud, width, height, dt) {
   });
 }
 
+// A coaching card for first-time pilots, under the heading tape.
+function drawFirstFlightTip(ctx, cx, y, text) {
+  ctx.font = `600 16px ${SANS}`;
+  const w = ctx.measureText(text).width + 74;
+  glassPanel(ctx, cx - w / 2, y, w, 38, 10);
+  ctx.fillStyle = PALETTE.hudCyan;
+  ctx.beginPath(); ctx.roundRect(cx - w / 2 + 10, y + 9, 36, 20, 5); ctx.fill();
+  glowText(ctx, 'TIP', cx - w / 2 + 28, y + 24, `bold 11px ${SANS}`, '#04121a', 'center', 0);
+  glowText(ctx, text, cx - w / 2 + 56, y + 25, `600 16px ${SANS}`, '#ffffff', 'left', 0);
+}
+
 // Darkens the frame edges a touch so the eye settles on the aircraft and the horizon.
 function drawCinematicVignette(ctx, width, height) {
   const g = ctx.createRadialGradient(width / 2, height * 0.48, Math.min(width, height) * 0.38, width / 2, height * 0.48, Math.hypot(width, height) * 0.62);
@@ -443,5 +454,6 @@ export function drawFlightHud(hud, view, dt) {
   drawMinimap(ctx, W - 112, 112, 88, sim, view.chart, view.target, view.wind);
   drawWarnings(ctx, W / 2, view.cameraMode === 'cockpit' ? 118 : 96, view.warnings, view.time);
   drawMessages(ctx, hud, W, H, dt);
+  if (view.tip) drawFirstFlightTip(ctx, W / 2, view.cameraMode === 'cockpit' ? 170 : 150, view.tip);
   if (view.hint && view.cameraMode !== 'cockpit') glowText(ctx, view.hint, W - 20, H - 16, `12px ${SANS}`, 'rgba(220,240,250,0.75)', 'right', 0);
 }

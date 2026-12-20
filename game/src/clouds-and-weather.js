@@ -198,7 +198,7 @@ export function updateRainCurtain(rain, focus, intensity, time) {
 export function createWindState(seed) {
   const rng = createSeededRandom(seed * 13 + 1);
   const heading = rng.range(0, Math.PI * 2);
-  return { baseDirection: heading, baseSpeed: rng.range(3, 6), storm: 0, gust: new THREE.Vector3(), current: new THREE.Vector3() };
+  return { baseDirection: heading, baseSpeed: rng.range(3, 6), storm: 0, gustStrength: 0, current: new THREE.Vector3() };
 }
 
 // Wind at the aircraft: a steady breeze, slow gust fronts and turbulence that grows with the storm.
@@ -211,6 +211,14 @@ export function sampleWindAt(wind, position, time, cloudDensity) {
   const dir = wind.baseDirection + g2 * 0.4;
   wind.current.set(Math.sin(dir), 0, -Math.cos(dir)).multiplyScalar(speed * (1 + g1 * gustiness));
   wind.current.y = g3 * (1.2 + cloudDensity * 5 + wind.storm * 5);
+  // Storm gust fronts: short, sharp crosswind shoves that physically push the aircraft off its line.
+  const front = Math.max(0, fractalNoise2D(time * 0.32, 51.7, 2, 33) - 0.15);
+  const shove = front * front * wind.storm * 60;
+  const side = fractalNoise2D(time * 0.07, 12.9, 2, 44) > 0 ? 1 : -1;
+  wind.current.x += Math.cos(dir) * shove * side;
+  wind.current.z += Math.sin(dir) * shove * side;
+  wind.current.y -= shove * 0.15;
+  wind.gustStrength = shove;
   return wind.current;
 }
 

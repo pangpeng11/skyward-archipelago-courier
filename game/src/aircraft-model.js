@@ -223,6 +223,7 @@ export function buildKittiwakeAircraft(envMap, sunDirection = new THREE.Vector3(
   root.add(spinner);
   const propeller = new THREE.Group();
   propeller.position.set(0, 0.05, -4.45);
+  propeller.name = 'propeller';
   const bladeGeometry = new THREE.BoxGeometry(0.2, 1.3, 0.05);
   bladeGeometry.translate(0, 0.72, 0);
   const bladeColours = [];
@@ -240,6 +241,7 @@ export function buildKittiwakeAircraft(envMap, sunDirection = new THREE.Vector3(
   const blurDisc = new THREE.Mesh(new THREE.CircleGeometry(1.42, 40), new THREE.MeshBasicMaterial({ map: paintPropellerBlurTexture(), transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
   blurDisc.position.set(0, 0.05, -4.5);
   blurDisc.renderOrder = 3;
+  blurDisc.name = 'blur-disc';
   root.add(blurDisc);
   for (const side of [-1, 1]) {
     const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.35, 6), dark);
@@ -360,6 +362,7 @@ export function buildKittiwakeAircraft(envMap, sunDirection = new THREE.Vector3(
       const wheel = new THREE.Mesh(wheelGeometry, tyre);
       wheel.position.set(side * 1.4, -1.85, wz);
       wheel.userData.downY = -1.85;
+      wheel.name = 'wheel';
       wheel.castShadow = true;
       root.add(wheel);
       wheels.push(wheel);
@@ -381,6 +384,8 @@ export function buildKittiwakeAircraft(envMap, sunDirection = new THREE.Vector3(
   const landingLight = new THREE.SpotLight(0xfff2d8, 0, 900, 0.32, 0.5, 1.4);
   landingLight.position.set(-2.4, wingY - 0.1, wingLeadZ);
   landingLight.target.position.set(-2.4, -12, -120);
+  landingLight.name = 'landing-light';
+  landingLight.target.name = 'landing-light-target';
   root.add(landingLight, landingLight.target);
   const coneGeometry = new THREE.ConeGeometry(9, 70, 20, 1, true);
   coneGeometry.translate(0, -35, 0);
@@ -388,12 +393,26 @@ export function buildKittiwakeAircraft(envMap, sunDirection = new THREE.Vector3(
   const landingCone = new THREE.Mesh(coneGeometry, new THREE.MeshBasicMaterial({ color: 0xfff0d0, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
   landingCone.position.copy(landingLight.position);
   landingCone.visible = false;
+  landingCone.name = 'landing-cone';
   root.add(landingCone);
 
   return {
     root, propeller, blurDisc, ailerons, flaps, elevator: elevatorHinge, rudder: rudderHinge,
     wheels, navLights, landingLight, landingCone, pilot, canopy, gearPosition: 1,
   };
+}
+
+// Moves an AI Kittiwake around its elliptical circuit, banked into the turn, prop turning.
+export function flyTrafficCircuit(traffic, time) {
+  const c = traffic.circuit;
+  const meanRadius = (c.rx + c.rz) / 2;
+  const angle = c.phase + c.direction * time * c.speed / meanRadius;
+  const x = c.cx + Math.cos(angle) * c.rx, z = c.cz + Math.sin(angle) * c.rz;
+  const dx = -Math.sin(angle) * c.rx * c.direction, dz = Math.cos(angle) * c.rz * c.direction;
+  const heading = Math.atan2(dx, -dz);
+  traffic.plane.position.set(x, c.altitude + Math.sin(time * 0.3 + c.phase) * 12, z);
+  traffic.plane.rotation.set(0.03, -heading, -c.direction * 0.32, 'YXZ');
+  if (traffic.propeller) traffic.propeller.rotation.z = time * 30;
 }
 
 export function animateAircraftParts(model, sim, dt, time) {

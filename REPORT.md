@@ -126,6 +126,31 @@ npm i && node shots.mjs                # re-capture screenshots from the game's 
   view through the windscreen under the bridge.
 - HUD: tape labels no longer clip under the tape title pills.
 
+## v4 gameplay pass (done)
+
+The screenshots are real renders of the game's own code (`?shot=` staging places a real mission state
+and flies the aircraft into position), so this pass made the game itself deeper:
+
+- **Flight feel**: expo stick response (`shapeStickResponse`), mechanical turbulence near terrain that
+  grows with the wind, camera shake from turbulence and high speed (on top of stall buffet and the FOV
+  kick), storm gust fronts that physically shove the aircraft sideways (`sampleWindAt`).
+- **Grades**: every completed sortie is graded S/A/B/C from time, smoothness (damage, stall and
+  over-g time, touchdown quality) and accuracy (ring centring, drop distance, splashdown distance);
+  the debrief shows the grade with three bars, and the best grade is kept per mission.
+- **Ring Run combo**: clean passes near ring centre build a ×0.25 multiplier (up to ×3) and the chime
+  arpeggio climbs with the combo; a rim-brushing pass breaks it.
+- **Near misses**: threading within 18 m of a tower, turbine or the bridge (+120) or skimming terrain
+  under 18 m (+60) adds bonus points in any mission.
+- **Cargo condition**: hard touchdowns and over-g manoeuvres with cargo or survivors aboard cost
+  condition, which feeds the score and grade.
+- **Free Flight**: eight spinning stars over the landmarks to collect, with a counter; collecting all
+  completes the tour with a grade.
+- **World life**: two AI Kittiwakes fly island circuits (clones sharing all geometry/materials), boats
+  trail V-wakes, harbour cranes slew, flags stream and ripple with the wind.
+- **Onboarding**: a first-flight tip sequence (throttle, rotate, bank, follow the caret, cameras,
+  wheels, pause/help), each shown once and remembered; the pause menu carries a controls recap.
+- **Quality setting**: the Performance preset now really disables sun shadows (and lowers resolution).
+
 ## Ideas for v3
 
 Rudder pedals, career mode with a cargo economy and aircraft upgrades, night flying with

@@ -14,7 +14,7 @@ export function createCameraRig(camera) {
     smoothQuat: new THREE.Quaternion(), initialised: false,
     orbitYaw: 2.4, orbitPitch: 0.18, orbitDistance: 26,
     towerSpot: new THREE.Vector3(), shakeTime: 0, impulse: 0, fov: 60,
-    chaseDistance: 15.5, chaseHeight: 3.3,
+    chaseDistance: 15.5, chaseHeight: 3.3, turbulence: 0,
   };
 }
 
@@ -43,7 +43,7 @@ function chooseTowerSpot(rig, sim) {
 function applyShake(rig, sim, dt) {
   rig.shakeTime += dt;
   rig.impulse = dampTowards(rig.impulse, 0, 3.5, dt);
-  const strength = sim.buffet * 0.12 + rig.impulse;
+  const strength = sim.buffet * 0.12 + rig.impulse + Math.min(rig.turbulence, 1.5) * 0.05 + Math.max(0, (sim.airspeed - 65) / 40) * 0.04;
   if (strength < 0.001) return;
   const t = rig.shakeTime;
   rig.camera.position.x += Math.sin(t * 41) * Math.sin(t * 13) * strength;

@@ -4,7 +4,7 @@
 import { UNITS, PALETTE } from './config.js';
 import { MISSIONS, createMissionRuntime, describeTarget, medalForScore, saveBestResult } from './missions.js';
 import { createFlightState, placeAircraft, stepFlightModel, toggleEngineIgnition, refuelAndRepairWhenParked } from './flight-model.js';
-import { buildKittiwakeAircraft, animateAircraftParts } from './aircraft-model.js';
+import { buildKittiwakeAircraft, animateAircraftParts, flyTrafficCircuit } from './aircraft-model.js';
 import { createCameraRig, updateCameraRig, cycleCameraMode, kickCamera } from './camera-rig.js';
 import { readPilotControls, takeQueuedActions, takePointerDrag } from './input-controls.js';
 import { postHudMessage, collectCockpitWarnings } from './hud-instruments.js';
@@ -16,16 +16,120 @@ import { setArchipelagoMood, strikeLightning } from './world-assembly.js';
 import { terrainHeightAt } from './terrain-islands.js';
 import { createSeededRandom } from './rng.js';
 
+// Other Kittiwakes flying the island circuits: clones share every geometry and material with the player's.
+const TRAFFIC_CIRCUITS = [
+  { cx: 1000, cz: 1450, rx: 1100, rz: 1700, altitude: 300, speed: 52, phase: 0.6, direction: 1 },
+  { cx: -150, cz: -1900, rx: 2350, rz: 2350, altitude: 560, speed: 58, phase: 2.8, direction: -1 },
+];
+
+function launchAiTraffic(model, scene) {
+  const aiBlurMaterial = model.blurDisc.material.clone();
+  aiBlurMaterial.opacity = 0.65;
+  return TRAFFIC_CIRCUITS.map((circuit) => {
+    const plane = model.root.clone(true);
+    const strip = [];
+    plane.traverse((o) => {
+      o.castShadow = false;
+      if (o.name.startsWith('landing-')) strip.push(o);
+      else if (o.name === 'wheel') o.position.y += 0.32;
+      else if (o.name === 'blur-disc') o.material = aiBlurMaterial;
+    });
+    for (const o of strip) o.removeFromParent();
+    scene.add(plane);
+    return { plane, circuit, propeller: plane.getObjectByName('propeller') };
+  });
+}
+
+export function flyAiTraffic(session) {
+  for (const t of session.traffic) flyTrafficCircuit(t, session.time);
+}
+
+// First-flight coaching: each tip shows once, when the situation calls for it.
+const FIRST_FLIGHT_TIPS = [
+  { id: 'throttle', text: 'Hold W (or Shift) to open the throttle', when: (sim) => sim.onGround && sim.controls.throttle < 0.4 && sim.surface !== 'water' },
+  { id: 'rotate', text: 'At 55 kt, ease back on ↓ to lift off', when: (sim) => sim.onGround && sim.airspeed > 20 },
+  { id: 'steer', text: '← → bank · ↑ ↓ pitch · A / D rudder — bank to turn', when: (sim) => !sim.onGround && sim.agl > 25 },
+  { id: 'caret', text: 'Follow the magenta caret on the heading tape to your objective', when: (sim) => !sim.onGround && sim.stats.flightTime > 12 },
+  { id: 'camera', text: 'C cycles chase · cockpit · orbit · tower views', when: (sim) => !sim.onGround && sim.stats.flightTime > 24 },
+  { id: 'wheels', text: 'G: wheels down for the runway, up for the sea', when: (sim) => !sim.onGround && sim.agl < 120 && sim.verticalSpeed < -1 },
+  { id: 'help', text: 'P pauses · H shows every control', when: (sim) => sim.stats.flightTime > 40 },
+];
+
+function loadSeenTips() {
+  try { return new Set(JSON.parse(localStorage.getItem('skyward.tips') || '[]')); } catch { return new Set(); }
+}
+
+function coachFirstFlight(session, dt) {
+  const tips = session.tips;
+  if (!tips.enabled) return;
+  if (tips.current) {
+    tips.timer -= dt;
+    if (tips.timer > 0) return;
+    tips.current = null;
+    tips.cooldown = 2.5;
+  }
+  tips.cooldown -= dt;
+  if (tips.cooldown > 0) return;
+  const next = FIRST_FLIGHT_TIPS.find((t) => !tips.seen.has(t.id) && t.when(session.sim));
+  if (!next) return;
+  tips.seen.add(next.id);
+  tips.current = next;
+  tips.timer = 5.5;
+  try { localStorage.setItem('skyward.tips', JSON.stringify([...tips.seen])); } catch { /* storage may be unavailable */ }
+}
+
+function distanceToObstacle(o, p) {
+  if (o.kind === 'cylinder') {
+    const side = Math.max(0, Math.hypot(p.x - o.x, p.z - o.z) - o.radius);
+    return p.y > o.top ? Math.hypot(side, p.y - o.top) : side;
+  }
+  const dx = Math.max(o.min.x - p.x, 0, p.x - o.max.x), dy = Math.max(o.min.y - p.y, 0, p.y - o.max.y), dz = Math.max(o.min.z - p.z, 0, p.z - o.max.z);
+  return Math.hypot(dx, dy, dz);
+}
+
+// Bonus for threading close past terrain, towers or the bridge without touching them.
+function rewardNearMisses(session, dt) {
+  const { sim } = session;
+  session.nearMissCooldown -= dt;
+  if (session.nearMissCooldown > 0 || sim.onGround || sim.crashed || sim.airspeed < 35) return;
+  let award = 0, label = '';
+  const closest = Math.min(...session.world.obstacles.map((o) => distanceToObstacle(o, sim.position)));
+  if (closest < 18) { award = 120; label = 'NEAR MISS'; }
+  else if (sim.surface === 'land' && sim.agl > 2 && sim.agl < 18 && sim.verticalSpeed > -4) { award = 60; label = 'TERRAIN SKIM'; }
+  if (!award) return;
+  session.bonus += award;
+  session.nearMisses++;
+  session.nearMissCooldown = 4;
+  postHudMessage(session.hud, `${label}  +${award}`, '#ff9ae6', 1.8);
+}
+
+function protectCargo(session, dt) {
+  const { sim } = session;
+  if (!sim.cargo || sim.onGround) return;
+  const before = sim.cargoCondition;
+  if (Math.abs(sim.gLoad) > 2.3) sim.cargoCondition -= dt * 0.06 * (Math.abs(sim.gLoad) - 1.8);
+  sim.cargoCondition = Math.max(0, sim.cargoCondition - dt * 0.004 * session.rig.turbulence);
+  if (Math.floor(before * 10) !== Math.floor(sim.cargoCondition * 10)) postHudMessage(session.hud, `CARGO SHIFTING  ·  ${Math.round(sim.cargoCondition * 100)}%`, PALETTE.hudAmber, 1.6);
+}
+
+function mechanicalTurbulence(sim, wind) {
+  if (sim.onGround || sim.agl > 150) return 0;
+  return (1 - sim.agl / 150) * THREE.MathUtils.clamp(Math.hypot(wind.x, wind.z) / 8, 0.2, 1.5) * 0.35;
+}
+
 export function createFlightSession({ world, scene, camera, audio, hud, input, particles, seed }) {
   const model = buildKittiwakeAircraft(world.envMap, world.lights.sunDirection);
   scene.add(model.root);
+  const traffic = launchAiTraffic(model, scene);
   const vortex = createWingtipVortexTrails();
   for (const t of vortex.trails) scene.add(t.mesh);
   scene.add(particles.smoke.points, particles.sparks.points);
   const missionGroup = new THREE.Group();
   scene.add(missionGroup);
   return {
-    world, scene, camera, audio, hud, input, particles, seed, model, vortex, missionGroup,
+    world, scene, camera, audio, hud, input, particles, seed, model, vortex, missionGroup, traffic,
+    tips: { enabled: false, seen: loadSeenTips(), current: null, timer: 0, cooldown: 1.5 },
+    bonus: 0, nearMisses: 0, nearMissCooldown: 0, gustCooldown: 0,
     sim: createFlightState(), rig: createCameraRig(camera), cockpit: buildCockpitInterior(),
     wind: createWindState(seed), rng: createSeededRandom(seed * 5 + 3),
     mission: null, runtime: null, outcome: null, outcomeTimer: 0, paused: false, active: false,
@@ -49,10 +153,11 @@ export function startMission(session, missionIndex) {
   session.runtime = createMissionRuntime(mission, {
     group: session.missionGroup, particles: session.particles, audio: session.audio, sim, world: session.world, seed: session.seed,
     message: (text, colour) => postHudMessage(session.hud, text, colour),
+    bonusPoints: () => session.bonus,
     effects: {
       ringBurst: (position) => emitRingBurst(session.particles, position),
       flareSmoke: (origin, dt) => emitSmokeColumn(session.particles, origin, 0xff6a2a, 6, dt, 1.5, 6, 5),
-      ringChime: () => playRingChime(session.audio),
+      ringChime: (combo) => playRingChime(session.audio, combo),
       fanfare: () => playObjectiveFanfare(session.audio),
       cargoRelease: () => playCargoRelease(session.audio),
     },
@@ -63,6 +168,9 @@ export function startMission(session, missionIndex) {
   });
   session.outcome = null;
   session.outcomeTimer = 0;
+  session.bonus = 0;
+  session.nearMisses = 0;
+  session.tips.current = null;
   session.paused = false;
   session.active = true;
   session.rig.mode = 'chase';
@@ -109,6 +217,10 @@ function reactToFlightEvents(session) {
       const fpm = Math.round(event.sinkRate * UNITS.fpm);
       const colour = event.quality >= 2 ? PALETTE.hudGreen : event.quality === 1 ? PALETTE.hudCyan : PALETTE.hudAmber;
       postHudMessage(hud, `${event.rating.toUpperCase()}  ·  ${fpm} FPM`, colour, 3.2);
+      if (sim.cargo && event.sinkRate > 1.3) {
+        sim.cargoCondition = Math.max(0, sim.cargoCondition - (event.sinkRate - 1.3) * 0.14);
+        postHudMessage(hud, `CARGO JOLTED  ·  ${Math.round(sim.cargoCondition * 100)}%`, PALETTE.hudAmber, 2.4);
+      }
       kickCamera(rig, Math.min(0.5, event.sinkRate * 0.08));
       if (event.type === 'splashdown') {
         playSplash(audio, Math.min(1.4, 0.5 + event.sinkRate * 0.25));
@@ -156,7 +268,7 @@ function concludeMission(session, result) {
   let medal = 'none';
   if (result.success) {
     medal = mission.id === 'free-flight' ? medalForScore(session.runtime.summary().found, mission.medals) : medalForScore(result.score, mission.medals);
-    result.newBest = saveBestResult(mission.id, { score: result.score, time: result.time, medal });
+    result.newBest = saveBestResult(mission.id, { score: result.score, time: result.time, medal, grade: result.grading?.grade });
   }
   session.outcome = {
     ...result, medal, missionTitle: mission.title,
@@ -167,6 +279,7 @@ function concludeMission(session, result) {
       ['Distance', `${(sim.stats.distance / 1852).toFixed(1)} nm`],
       ['Fuel left', `${Math.round(sim.fuel * 100)}%`],
       ['Airframe', `${Math.round(100 - sim.damage)}%`],
+      ['Near misses', `${session.nearMisses} (+${session.bonus})`],
     ],
   };
   session.outcomeTimer = result.success ? 2.2 : 2.8;
@@ -181,8 +294,19 @@ export function updateFlightSession(session, dt, ui) {
   if (!sim.crashed && !session.outcome) readPilotControls(input, sim.controls, dt);
   const density = cloudDensityAt(world.clouds, sim.position);
   const wind = sampleWindAt(session.wind, sim.position, session.time, density);
-  stepFlightModel(sim, dt, { wind, obstacles: world.obstacles, turbulence: density + session.wind.storm * 0.8 });
+  const turbulence = density + session.wind.storm * 0.8 + mechanicalTurbulence(sim, wind);
+  session.rig.turbulence = turbulence;
+  stepFlightModel(sim, dt, { wind, obstacles: world.obstacles, turbulence });
   reactToFlightEvents(session);
+  rewardNearMisses(session, dt);
+  protectCargo(session, dt);
+  coachFirstFlight(session, dt);
+  session.gustCooldown -= dt;
+  if (session.wind.gustStrength > 6 && session.gustCooldown <= 0 && !sim.onGround) {
+    session.gustCooldown = 6;
+    kickCamera(session.rig, 0.25);
+    postHudMessage(session.hud, 'GUST — HOLD YOUR HEADING', PALETTE.hudAmber, 1.8);
+  }
   if (!session.outcome) {
     const result = sim.crashed
       ? { success: false, headline: 'Crashed', reason: `${sim.crashed.reason} at ${sim.crashed.speedKnots} kt`, score: 0, time: session.runtime.elapsed() }
@@ -260,6 +384,7 @@ export function composeHudView(session, width, height) {
     banner: session.runtime?.banner(), chart: session.world.chart, wind: describeWind(session.wind),
     warnings: collectCockpitWarnings(sim, predictTerrainConflict(sim)), time: session.time,
     cameraMode: session.rig.mode,
+    tip: session.tips.current?.text ?? null,
     hint: 'H help · C camera · F flaps · G wheels · P pause',
   };
 }

@@ -173,7 +173,7 @@ export function buildHarbourTown(seed) {
   group.add(church);
   const pier = buildPierAndCargo();
   group.add(pier.group);
-  return { group, bodyMaterial, pierEnd: pier.pierEnd, houseCount: houses.length };
+  return { group, bodyMaterial, pierEnd: pier.pierEnd, cranes: pier.cranes, flags: pier.flags, houseCount: houses.length };
 }
 
 function buildChurch(x, z) {
@@ -227,18 +227,55 @@ function buildPierAndCargo() {
     crate.castShadow = true;
     group.add(crate);
   }
-  group.add(...[[shore + length - 6, z + 3, 0.2], [shore + 40, z - 6, 2.6], [shore - 30, z + 14, -0.6]].map(([cx, cz, turn]) => buildDockCrane(cx, cz, turn)));
+  const cranes = [[shore + length - 6, z + 3, 0.2], [shore + 40, z - 6, 2.6], [shore - 30, z + 14, -0.6]].map(([cx, cz, turn]) => buildDockCrane(cx, cz, turn));
+  const flags = [[shore - 6, z + 4.5], [shore + 60, z + 4.5], [shore + length + 2, z - 4]].map(([fx, fz], i) => buildWindFlag(fx, 1.8, fz, [0xd2583c, 0x2f6f78, 0xe3b04b][i]));
+  group.add(...cranes, ...flags.map((f) => f.group));
   group.add(buildWaterfrontSheds(shore, z), buildMooredBoats(shore, length, z), buildPierheadLight(shore + length + 8, z));
   const lamps = [];
   for (let x = shore - 160; x < shore + length; x += 22) lamps.push({ x, y: x < shore ? terrainHeightAt(x, z + 9) + 5 : 6, z: z + 9, colour: 0xffcf80, size: 3.5 });
   group.add(createGlowLights(lamps, { minPixels: 1.6 }));
-  return { group, pierEnd: new THREE.Vector3(shore + length, 0, z) };
+  return { group, cranes, flags, pierEnd: new THREE.Vector3(shore + length, 0, z) };
+}
+
+function buildWindFlag(x, y, z, colour) {
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 9, 5), new THREE.MeshStandardMaterial({ color: 0xe8e8e8 }));
+  pole.position.y = 4.5;
+  const pivot = new THREE.Group();
+  pivot.position.y = 8.4;
+  const clothGeometry = new THREE.PlaneGeometry(2.6, 1.5, 6, 1);
+  clothGeometry.translate(1.3, -0.75, 0);
+  const cloth = new THREE.Mesh(clothGeometry, new THREE.MeshStandardMaterial({ color: colour, side: THREE.DoubleSide, roughness: 0.8 }));
+  pivot.add(cloth);
+  group.add(pole, pivot);
+  return { group, pivot, cloth, rest: clothGeometry.getAttribute('position').array.slice() };
+}
+
+// Flags stream downwind and ripple faster as the wind picks up.
+export function flutterFlags(flags, wind, time) {
+  const speed = Math.hypot(wind.x, wind.z);
+  for (const f of flags) {
+    f.pivot.rotation.y = Math.atan2(wind.x, wind.z) - Math.PI / 2;
+    const pos = f.cloth.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const along = f.rest[i * 3];
+      pos.setZ(i, Math.sin(along * 2.4 - time * (3 + speed)) * along * 0.12 * Math.min(1.5, 0.4 + speed / 8));
+      pos.setY(i, f.rest[i * 3 + 1] - along * 0.25 * Math.max(0, 1 - speed / 6));
+    }
+    pos.needsUpdate = true;
+  }
+}
+
+export function swingHarbourCranes(cranes, time) {
+  cranes.forEach((crane, i) => { crane.rotation.y = crane.userData.restTurn + Math.sin(time * 0.12 + i * 2.1) * 0.7; });
 }
 
 function buildDockCrane(x, z, turn) {
   const crane = new THREE.Group();
   crane.position.set(x, 2, z);
   crane.rotation.y = turn;
+  crane.userData.restTurn = turn;
   const steel = new THREE.MeshStandardMaterial({ color: 0xe8a93a, roughness: 0.6, flatShading: true });
   for (const [lx, lz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) {
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 22, 0.7), steel);
@@ -321,6 +358,34 @@ function buildPierheadLight(x, z) {
   return group;
 }
 
+function paintWakeTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 64; canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 64, 256);
+  for (const side of [-1, 1]) {
+    const g = ctx.createLinearGradient(0, 256, 0, 0); // apex at the stern, fading behind the boat
+    g.addColorStop(0, 'rgba(255,255,255,0.9)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = g;
+    ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(32, 256); ctx.lineTo(32 + side * 30, 0); ctx.stroke();
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
+const wakeAssets = { geometry: null, material: null };
+
+// A V-shaped wake trailing behind the stern (+Z); geometry and material shared by the whole fleet.
+function createBoatWake() {
+  wakeAssets.geometry ??= new THREE.PlaneGeometry(9, 34).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.3, 21);
+  wakeAssets.material ??= new THREE.MeshBasicMaterial({ color: 0xffffff, alphaMap: paintWakeTexture(), transparent: true, opacity: 0.55, depthWrite: false });
+  const wake = new THREE.Mesh(wakeAssets.geometry, wakeAssets.material);
+  wake.renderOrder = 4;
+  return wake;
+}
+
 function buildSailboat(rng) {
   const group = new THREE.Group();
   const shape = new THREE.Shape();
@@ -336,6 +401,7 @@ function buildSailboat(rng) {
   sail.position.set(0, 1.6, 0.4);
   group.add(hull, mast, sail);
   group.traverse((o) => { o.castShadow = true; });
+  group.add(createBoatWake());
   return group;
 }
 

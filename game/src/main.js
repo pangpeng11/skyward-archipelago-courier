@@ -1,5 +1,5 @@
 // Boot: renderer, world, session, menus and the frame loop of SKYWARD: Archipelago Courier.
-import { createFlightSession, startMission, updateFlightSession, flyTitleScreenDemo, composeHudView } from './game-session.js';
+import { createFlightSession, startMission, updateFlightSession, flyTitleScreenDemo, composeHudView, flyAiTraffic } from './game-session.js';
 import { assembleArchipelago, animateArchipelago, setArchipelagoMood } from './world-assembly.js';
 import { createParticleSystem, updateParticleSystem } from './particles.js';
 import { createAudioEngine, startAudioEngine, scheduleIslandMusic, setAudioMuted, playUiClick } from './audio-engine.js';
@@ -34,10 +34,16 @@ function createRenderer(canvas, forScreenshot) {
   return renderer;
 }
 
-function applyQuality(renderer, settings, forScreenshot) {
+// Quality presets really change the cost: resolution scale, and whether the sun casts shadows at all.
+function applyQuality(renderer, settings, forScreenshot, world) {
   const preset = QUALITY_PRESETS[settings.quality] ?? QUALITY_PRESETS[1];
+  const shadows = forScreenshot || preset.shadows;
   renderer.setPixelRatio(forScreenshot ? 1 : Math.min(window.devicePixelRatio || 1, preset.pixelRatio));
-  renderer.shadowMap.enabled = forScreenshot || preset.shadows;
+  if (renderer.shadowMap.enabled !== shadows || world.lights.sun.castShadow !== shadows) {
+    renderer.shadowMap.enabled = shadows;
+    world.lights.sun.castShadow = shadows;
+    world.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
+  }
   return renderer.getPixelRatio();
 }
 
@@ -62,7 +68,7 @@ function bootSkyward() {
 
   const resize = () => {
     const w = window.innerWidth, h = window.innerHeight;
-    const pixelRatio = applyQuality(renderer, settings, forScreenshot);
+    const pixelRatio = applyQuality(renderer, settings, forScreenshot, world);
     renderer.setSize(w, h, false);
     canvas.style.width = w + 'px';
     canvas.style.height = h + 'px';
@@ -79,6 +85,7 @@ function bootSkyward() {
       missionIndex = index;
       mode = 'flying';
       startMission(session, index);
+      session.tips.enabled = true;
       ui.hideAll();
     },
     restart: () => { mode = 'flying'; startMission(session, missionIndex); },
@@ -104,6 +111,7 @@ function bootSkyward() {
   const renderFrame = (dt) => {
     const view = session.stagedCamera ?? null;
     if (view) view(camera);
+    flyAiTraffic(session);
     animateArchipelago(world, { time: session.time, dt, focus: session.sim.position, camera, wind: session.wind.current, particles: dt > 0 ? particles : null, aircraftPosition: session.sim.position });
     if (dt > 0) updateParticleSystem(particles, dt, session.wind.current, hud.height, camera.fov);
     tickGlowLights(session.time, hud.height * renderer.getPixelRatio(), camera.fov);

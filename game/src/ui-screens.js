@@ -52,7 +52,7 @@ function buildMissionSelect(ui, handlers) {
         element('h3', '', mission.title),
         element('p', 'mission-tagline', mission.tagline),
         element('p', 'mission-briefing', mission.briefing),
-        element('div', 'mission-best', `Best ${best ? `${best.score.toLocaleString('en-US')} pts` : '—'} ${medalBadge(best?.medal)}`),
+        element('div', 'mission-best', `Best ${best ? `${best.score.toLocaleString('en-US')} pts` : '—'} ${best?.grade ? `<span class="grade grade-${best.grade} small">${best.grade}</span>` : ''}${medalBadge(best?.medal)}`),
         button('Take off', () => { handlers.click(); handlers.startMission(index); }, 'primary'),
       );
       grid.append(card);
@@ -108,8 +108,20 @@ function buildPauseScreen(ui, handlers) {
     button('Settings', () => { handlers.click(); ui.show('settings'); }),
     button('Mission select', () => { handlers.click(); handlers.quitToMenu(); }),
   );
-  screen.append(menu);
+  const recap = element('div', 'key-recap');
+  for (const [keys, action] of KEY_BINDINGS.slice(0, 9)) recap.append(element('kbd', '', keys), element('span', '', action));
+  screen.append(menu, recap);
   return screen;
+}
+
+// Time, smoothness and accuracy bars behind the sortie grade.
+function buildGradeBreakdown(grading) {
+  const box = element('div', 'grade-breakdown');
+  for (const [label, key] of [['Time', 'time'], ['Smoothness', 'smoothness'], ['Accuracy', 'accuracy']]) {
+    const value = grading.parts[key];
+    box.append(element('span', 'stat-label', label), element('span', 'grade-bar', `<i style="width:${value}%"></i>`), element('span', 'stat-value', String(value)));
+  }
+  return box;
 }
 
 function buildDebriefScreen(ui, handlers) {
@@ -121,7 +133,8 @@ function buildDebriefScreen(ui, handlers) {
       element('h2', `debrief-headline ${outcome.success ? 'success' : 'failure'}`, outcome.headline),
     );
     if (outcome.reason) screen.append(element('p', 'debrief-reason', outcome.reason));
-    if (outcome.success) screen.append(element('div', 'debrief-medal', `${medalBadge(outcome.medal)}<span class="debrief-score">${outcome.score.toLocaleString('en-US')} pts${outcome.newBest ? ' · NEW BEST' : ''}</span>`));
+    if (outcome.success) screen.append(element('div', 'debrief-medal', `${outcome.grading ? `<span class="grade grade-${outcome.grading.grade}">${outcome.grading.grade}</span>` : ''}${medalBadge(outcome.medal)}<span class="debrief-score">${outcome.score.toLocaleString('en-US')} pts${outcome.newBest ? ' · NEW BEST' : ''}</span>`));
+    if (outcome.grading) screen.append(buildGradeBreakdown(outcome.grading));
     const stats = element('div', 'debrief-stats');
     for (const [label, value] of outcome.stats) stats.append(element('span', 'stat-label', label), element('span', 'stat-value', value));
     const menu = element('div', 'menu-row');

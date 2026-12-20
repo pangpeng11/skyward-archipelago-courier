@@ -6,7 +6,7 @@ import { scatterIslets, buildTerrainMesh, bakeSeaDepthTexture, paintIslandChart 
 import { createOcean, updateOceanSurface } from './ocean.js';
 import { createCloudField, tintCloudsForMood, createRainCurtain, updateRainCurtain } from './clouds-and-weather.js';
 import { buildAirfield, buildLighthouse, buildWindTurbines, buildSuspensionBridge, buildVolcanoCrater } from './landmarks.js';
-import { plantIslandForests, buildHarbourTown, launchSailboats, sailBoatsAround, releaseGullFlocks, wheelGullFlocks } from './vegetation-and-town.js';
+import { plantIslandForests, buildHarbourTown, launchSailboats, sailBoatsAround, releaseGullFlocks, wheelGullFlocks, swingHarbourCranes, flutterFlags } from './vegetation-and-town.js';
 import { emitSmokeColumn } from './particles.js';
 
 export function assembleArchipelago(renderer, scene, seed) {
@@ -59,6 +59,8 @@ export function animateArchipelago(world, { time, dt, focus, camera, wind, parti
   sailBoatsAround(world.fleet, time);
   wheelGullFlocks(world.gulls, time);
   world.airfield.windsock.pointDownwind(wind);
+  swingHarbourCranes(world.town.cranes, time);
+  flutterFlags(world.town.flags, wind, time);
   world.airfield.papi.updateForAircraft(aircraftPosition);
   updateRainCurtain(world.rain, camera.position, Math.max(0, world.storm - 0.3) * 1.4, time);
   keepSunShadowOnAircraft(world.lights, focus);
