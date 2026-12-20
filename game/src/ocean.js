@@ -116,6 +116,6 @@ export function updateOceanSurface(ocean, time, lights, roughSea) {
   u.sunColour.value.setHex(lights.mood.sunColor);
   u.zenithColour.value.setHex(lights.mood.zenith);
   u.horizonColour.value.setHex(lights.mood.horizon);
-  u.deepColour.value.setHex(roughSea > 0.3 ? 0x1c3448 : 0x0b3d6b);
-  u.shallowColour.value.setHex(roughSea > 0.3 ? 0x3c8a8a : 0x2fd0c0);
+  u.deepColour.value.setHex(lights.mood.waterDeep ?? (roughSea > 0.3 ? 0x1c3448 : 0x0b3d6b));
+  u.shallowColour.value.setHex(lights.mood.waterShallow ?? (roughSea > 0.3 ? 0x3c8a8a : 0x2fd0c0));
 }

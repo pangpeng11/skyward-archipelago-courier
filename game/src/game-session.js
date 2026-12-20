@@ -4,7 +4,7 @@
 import { UNITS, PALETTE } from './config.js';
 import { MISSIONS, createMissionRuntime, describeTarget, medalForScore, saveBestResult } from './missions.js';
 import { createFlightState, placeAircraft, stepFlightModel, toggleEngineIgnition, refuelAndRepairWhenParked } from './flight-model.js';
-import { buildKittiwakeAircraft, animateAircraftParts, flyTrafficCircuit } from './aircraft-model.js';
+import { buildKittiwakeAircraft, animateAircraftParts } from './aircraft-model.js';
 import { createCameraRig, updateCameraRig, cycleCameraMode, kickCamera } from './camera-rig.js';
 import { readPilotControls, takeQueuedActions, takePointerDrag } from './input-controls.js';
 import { postHudMessage, collectCockpitWarnings } from './hud-instruments.js';
@@ -12,37 +12,9 @@ import { playSplash, playTouchdownChirp, playCrashImpact, playEngineCrank, updat
 import { emitExhaustPuff, emitWaterSpray, emitCrashExplosion, createWingtipVortexTrails, updateWingtipVortexTrails, resetWingtipVortexTrails, clearParticles, emitRingBurst, emitSmokeColumn } from './particles.js';
 import { buildCockpitInterior, poseCockpitInterior, paintInstrumentPanel } from './cockpit.js';
 import { sampleWindAt, cloudDensityAt, createWindState, describeWind } from './clouds-and-weather.js';
-import { setArchipelagoMood, strikeLightning } from './world-assembly.js';
+import { setArchipelagoMood, setArchipelagoTimeOfDay, strikeLightning } from './world-assembly.js';
 import { terrainHeightAt } from './terrain-islands.js';
 import { createSeededRandom } from './rng.js';
-
-// Other Kittiwakes flying the island circuits: clones share every geometry and material with the player's.
-const TRAFFIC_CIRCUITS = [
-  { cx: 1000, cz: 1450, rx: 1100, rz: 1700, altitude: 300, speed: 52, phase: 0.6, direction: 1 },
-  { cx: -150, cz: -1900, rx: 2350, rz: 2350, altitude: 560, speed: 58, phase: 2.8, direction: -1 },
-];
-
-function launchAiTraffic(model, scene) {
-  const aiBlurMaterial = model.blurDisc.material.clone();
-  aiBlurMaterial.opacity = 0.65;
-  return TRAFFIC_CIRCUITS.map((circuit) => {
-    const plane = model.root.clone(true);
-    const strip = [];
-    plane.traverse((o) => {
-      o.castShadow = false;
-      if (o.name.startsWith('landing-')) strip.push(o);
-      else if (o.name === 'wheel') o.position.y += 0.32;
-      else if (o.name === 'blur-disc') o.material = aiBlurMaterial;
-    });
-    for (const o of strip) o.removeFromParent();
-    scene.add(plane);
-    return { plane, circuit, propeller: plane.getObjectByName('propeller') };
-  });
-}
-
-export function flyAiTraffic(session) {
-  for (const t of session.traffic) flyTrafficCircuit(t, session.time);
-}
 
 // First-flight coaching: each tip shows once, when the situation calls for it.
 const FIRST_FLIGHT_TIPS = [
@@ -120,14 +92,13 @@ function mechanicalTurbulence(sim, wind) {
 export function createFlightSession({ world, scene, camera, audio, hud, input, particles, seed }) {
   const model = buildKittiwakeAircraft(world.envMap, world.lights.sunDirection);
   scene.add(model.root);
-  const traffic = launchAiTraffic(model, scene);
   const vortex = createWingtipVortexTrails();
   for (const t of vortex.trails) scene.add(t.mesh);
   scene.add(particles.smoke.points, particles.sparks.points);
   const missionGroup = new THREE.Group();
   scene.add(missionGroup);
   return {
-    world, scene, camera, audio, hud, input, particles, seed, model, vortex, missionGroup, traffic,
+    world, scene, camera, audio, hud, input, particles, seed, model, vortex, missionGroup,
     tips: { enabled: false, seen: loadSeenTips(), current: null, timer: 0, cooldown: 1.5 },
     bonus: 0, nearMisses: 0, nearMissCooldown: 0, gustCooldown: 0,
     sim: createFlightState(), rig: createCameraRig(camera), cockpit: buildCockpitInterior(),
@@ -313,6 +284,10 @@ export function updateFlightSession(session, dt, ui) {
       : session.runtime.update(dt, sim, session.time);
     if (result) concludeMission(session, result);
     if (session.mission.id !== 'ring-run') refuelAndRepairWhenParked(sim, dt);
+    if (session.mission.id === 'free-flight') {
+      const targetTod = 0.56 - 0.41 * Math.cos(session.runtime.elapsed() * 0.011 + 0.65);
+      if (Math.abs(targetTod - world.timeOfDay) > 0.001) setArchipelagoTimeOfDay(world, targetTod, 0);
+    }
   }
   if (session.wind.storm > 0.6 && session.rng.chance(dt * 0.08)) { strikeLightning(world); playThunder(session.audio); }
   emitAircraftEffects(session, dt);

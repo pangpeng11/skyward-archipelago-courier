@@ -61,24 +61,52 @@ export const PALETTE = {
   hudCyan: '#5ff4ff', hudAmber: '#ffbf47', hudRed: '#ff5a4f', hudGreen: '#7dff9a', hudGlass: 'rgba(8,16,26,0.62)',
 };
 
-// Time-of-day moods used by the sky, lights and fog.
+// Time-of-day moods used by the sky, lights, water, town windows and fog.
 export const MOODS = {
   golden: {
     sunElevation: 13, sunAzimuth: 238, sunColor: 0xffc58a, sunIntensity: 2.6,
     zenith: 0x2a63b0, skyMid: 0x86b2e2, horizon: 0xffc08a, haze: 0xf6c49b, ground: 0x7a6650, hemiSky: 0x9cc4ff,
+    waterShallow: 0x2fd0c0, waterDeep: 0x0b3d6b,
     fogDensity: 0.000085, exposure: 0.95, windowGlow: 0.25, cloudLit: 0xfff2de, cloudShade: 0xa48e98,
   },
   dusk: {
     sunElevation: 3.2, sunAzimuth: 196, sunColor: 0xff9a5c, sunIntensity: 2.0,
     zenith: 0x1f2c5c, skyMid: 0x8a6fa8, horizon: 0xff9d6b, haze: 0xe7a07f, ground: 0x4d3f45, hemiSky: 0x7f8fcc,
+    waterShallow: 0x228f98, waterDeep: 0x082348,
     fogDensity: 0.00014, exposure: 1.05, windowGlow: 1.0, cloudLit: 0xffc8a0, cloudShade: 0x6a5f80,
   },
   storm: {
     sunElevation: 22, sunAzimuth: 250, sunColor: 0xb8c4d6, sunIntensity: 0.9,
     zenith: 0x3d4a5c, skyMid: 0x6f7c8c, horizon: 0x8e9aa6, haze: 0x8a96a2, ground: 0x3a3f42, hemiSky: 0x8a98aa,
+    waterShallow: 0x3c8a8a, waterDeep: 0x1c3448,
     fogDensity: 0.00042, exposure: 1.0, windowGlow: 0.7, cloudLit: 0xb9c0c9, cloudShade: 0x4c5560,
   },
 };
+
+// Single time-of-day scalar (0 = bright afternoon, 0.35 = golden hour, 0.72 = sunset, 1 = dusk)
+// driving sky, sun, fog, ocean colours, clouds, town windows and lighthouse beam together.
+export const DAY_CYCLE = [
+  {
+    t: 0.0,
+    mood: {
+      sunElevation: 24, sunAzimuth: 258, sunColor: 0xffe4b8, sunIntensity: 2.8,
+      zenith: 0x2068c4, skyMid: 0x7ec0f2, horizon: 0xdff0ff, haze: 0xd9e8f4, ground: 0x7d7664, hemiSky: 0xb4dcff,
+      waterShallow: 0x38dec8, waterDeep: 0x0d4f84,
+      fogDensity: 0.000065, exposure: 0.92, windowGlow: 0.05, cloudLit: 0xffffff, cloudShade: 0xaab8c8,
+    },
+  },
+  { t: 0.35, mood: MOODS.golden },
+  {
+    t: 0.72,
+    mood: {
+      sunElevation: 6.8, sunAzimuth: 214, sunColor: 0xffa86a, sunIntensity: 2.3,
+      zenith: 0x223e7d, skyMid: 0x9b7ea8, horizon: 0xffa46e, haze: 0xf0ad88, ground: 0x624e4c, hemiSky: 0x8ea4d6,
+      waterShallow: 0x29aba8, waterDeep: 0x0a2e58,
+      fogDensity: 0.00011, exposure: 1.0, windowGlow: 0.68, cloudLit: 0xffd8b4, cloudShade: 0x84718e,
+    },
+  },
+  { t: 1.0, mood: MOODS.dusk },
+];
 
 export const KEY_BINDINGS = [
   ['W / S  or  Shift / Ctrl', 'Throttle up / down'],

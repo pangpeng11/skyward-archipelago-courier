@@ -107,14 +107,14 @@ export function emitCrashExplosion(system, position, onWater) {
   }
 }
 
-export function emitSmokeColumn(system, position, colour, rate, dt, spread = 6, rise = 8, size = 14) {
+export function emitSmokeColumn(system, position, colour, rate, dt, spread = 6, rise = 8, size = 14, { alpha = 0.32, lifeMin = 6, lifeMax = 11, growScale = 0.45 } = {}) {
   const rng = system.rng;
   let count = rate * dt;
   while (count > 0) {
     if (count < 1 && !rng.chance(count)) break;
     spawnParticle(system.smoke, {
       position: position.clone().add(jitter(rng, spread)), velocity: new THREE.Vector3(rng.range(-1, 1), rise * rng.range(0.7, 1.2), rng.range(-1, 1)),
-      life: rng.range(6, 11), size: size * rng.range(0.6, 1.1), grow: size * 0.45, colour, alpha: 0.32, drag: 0.15, lift: 0.3,
+      life: rng.range(lifeMin, lifeMax), size: size * rng.range(0.6, 1.1), grow: size * growScale, colour, alpha, drag: 0.15, lift: 0.3,
     });
     count -= 1;
   }

@@ -1,6 +1,7 @@
 // Boot: renderer, world, session, menus and the frame loop of SKYWARD: Archipelago Courier.
-import { createFlightSession, startMission, updateFlightSession, flyTitleScreenDemo, composeHudView, flyAiTraffic } from './game-session.js';
+import { createFlightSession, startMission, updateFlightSession, flyTitleScreenDemo, composeHudView } from './game-session.js';
 import { assembleArchipelago, animateArchipelago, setArchipelagoMood } from './world-assembly.js';
+import { setLivingWorldDensity } from './life.js';
 import { createParticleSystem, updateParticleSystem } from './particles.js';
 import { createAudioEngine, startAudioEngine, scheduleIslandMusic, setAudioMuted, playUiClick } from './audio-engine.js';
 import { createInputControls } from './input-controls.js';
@@ -10,9 +11,9 @@ import { createScreens, fadeOutLoadingVeil } from './ui-screens.js';
 import { readShotRequest, stageScreenshot } from './screenshot-staging.js';
 
 const QUALITY_PRESETS = [
-  { pixelRatio: 0.85, shadows: false },
-  { pixelRatio: 1.25, shadows: true },
-  { pixelRatio: 1.75, shadows: true },
+  { pixelRatio: 0.85, shadows: false, lifeDensity: 0.35 },
+  { pixelRatio: 1.25, shadows: true, lifeDensity: 0.7 },
+  { pixelRatio: 1.75, shadows: true, lifeDensity: 1.0 },
 ];
 
 function loadPilotSettings() {
@@ -34,7 +35,7 @@ function createRenderer(canvas, forScreenshot) {
   return renderer;
 }
 
-// Quality presets really change the cost: resolution scale, and whether the sun casts shadows at all.
+// Quality presets really change the cost: resolution scale, sun shadows and living-world density.
 function applyQuality(renderer, settings, forScreenshot, world) {
   const preset = QUALITY_PRESETS[settings.quality] ?? QUALITY_PRESETS[1];
   const shadows = forScreenshot || preset.shadows;
@@ -44,6 +45,7 @@ function applyQuality(renderer, settings, forScreenshot, world) {
     world.lights.sun.castShadow = shadows;
     world.scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; });
   }
+  setLivingWorldDensity(world.life, forScreenshot ? 1.0 : preset.lifeDensity);
   return renderer.getPixelRatio();
 }
 
@@ -111,8 +113,8 @@ function bootSkyward() {
   const renderFrame = (dt) => {
     const view = session.stagedCamera ?? null;
     if (view) view(camera);
-    flyAiTraffic(session);
-    animateArchipelago(world, { time: session.time, dt, focus: session.sim.position, camera, wind: session.wind.current, particles: dt > 0 ? particles : null, aircraftPosition: session.sim.position });
+    const pixelScale = (hud.height * renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
+    animateArchipelago(world, { time: session.time, dt, focus: session.sim.position, camera, wind: session.wind.current, particles: dt > 0 ? particles : null, aircraftPosition: session.sim.position, playerVelocity: session.sim.velocity, pixelScale });
     if (dt > 0) updateParticleSystem(particles, dt, session.wind.current, hud.height, camera.fov);
     tickGlowLights(session.time, hud.height * renderer.getPixelRatio(), camera.fov);
     renderer.clear();

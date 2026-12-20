@@ -402,19 +402,6 @@ export function buildKittiwakeAircraft(envMap, sunDirection = new THREE.Vector3(
   };
 }
 
-// Moves an AI Kittiwake around its elliptical circuit, banked into the turn, prop turning.
-export function flyTrafficCircuit(traffic, time) {
-  const c = traffic.circuit;
-  const meanRadius = (c.rx + c.rz) / 2;
-  const angle = c.phase + c.direction * time * c.speed / meanRadius;
-  const x = c.cx + Math.cos(angle) * c.rx, z = c.cz + Math.sin(angle) * c.rz;
-  const dx = -Math.sin(angle) * c.rx * c.direction, dz = Math.cos(angle) * c.rz * c.direction;
-  const heading = Math.atan2(dx, -dz);
-  traffic.plane.position.set(x, c.altitude + Math.sin(time * 0.3 + c.phase) * 12, z);
-  traffic.plane.rotation.set(0.03, -heading, -c.direction * 0.32, 'YXZ');
-  if (traffic.propeller) traffic.propeller.rotation.z = time * 30;
-}
-
 export function animateAircraftParts(model, sim, dt, time) {
   const c = sim.controls;
   model.ailerons[0].rotation.x = c.aileronDeflection * 0.42;

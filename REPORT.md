@@ -151,7 +151,23 @@ and flies the aircraft into position), so this pass made the game itself deeper:
   wheels, pause/help), each shown once and remembered; the pause menu carries a controls recap.
 - **Quality setting**: the Performance preset now really disables sun shadows (and lowers resolution).
 
-## Ideas for v3
+## v5 living world (done)
+
+Built a dedicated instanced living-world system (`game/src/life.js`) and unified atmospheric time-of-day scalar:
+
+- **Instanced ambient life (`life.js`)**: one `InstancedMesh` per kind with zero per-frame allocations (cutting ~100 draw calls vs un-instanced clones) and one shared `Points` cloud for all moving strobes, nav lights, headlights and rotating amber beacons:
+  - **Scattering gull flocks** (56 gulls across 7 coastal/harbour/cliff flocks) that burst outward and upward when the player flies within ~165 m and shrink safely if inside 38 m.
+  - **Sailboats + Inter-Island Ferry** (16 instanced sailboats + double-deck ferry with warm dusk cabin windows and nav lights) cruising fixed lagoon/channel routes with trailing V-wakes.
+  - **2 AI floatplanes** flying harbour/runway and volcano circuits with strobing wingtip nav lights and red tail beacons, smoothly shrinking away within ~150 m of the player's flight path for collision safety.
+  - **Distant high-altitude airliner** crossing the northern airway with twin sunlit/rose-gold contrails drifting in the wind and a blinking belly beacon.
+  - **Harbour & airfield service vehicles** (6 instanced trucks on Port Coral pier/waterfront and Gull Key apron loops clear of the runway) carrying flashing amber roof beacons and dusk headlights.
+  - **Pier people** (22 colourful instanced figures strolling Port Coral pier deck).
+- **Environmental life**: GPU wind-swaying palms (`swayIslandPalms` across all 1,700 palms at zero extra draw calls), richer wind-carried volcano smoke plume, Port Coral rooftop chimney smoke wisps, fluttering pier flags, windsock, and rotating lighthouse beam.
+- **Unified time-of-day scalar**: one `timeOfDay` scalar (`0..1`) drives sky, sun, fog, ocean shallow/deep colours, clouds, Port Coral windows, church belfry, Gull Key tower, ferry windows, vehicle headlights, and lighthouse beam opacity together (`DAY_CYCLE` / `sampleTimeOfDayMood`), drifting continuously through late afternoon → golden hour → sunset → dusk during Free Flight.
+- **Quality-linked density**: Performance / Balanced / Beautiful presets scale living-world density (`0.35 / 0.7 / 1.0`) while always keeping at least one entity of every kind.
+- **Screenshots updated**: all 4 real renders re-captured at 1280×720 JPEG (124–154 KiB), visibly upgraded over v3 with the ferry & wake, banking AI floatplane, sunlit/dusk airliner contrails, drifting volcano plume, chimney smoke, pier activity and apron amber beacons.
+
+## Ideas for future versions
 
 Rudder pedals, career mode with a cargo economy and aircraft upgrades, night flying with
 instrument approaches, AI boats and aircraft, replays with a cinematic camera, weather fronts that move

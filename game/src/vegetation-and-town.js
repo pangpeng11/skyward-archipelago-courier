@@ -1,9 +1,42 @@
-// Living islands: instanced palms and rainforest, the Port Coral harbour town with lit windows,
-// its pier and church, sailboats on the lagoons and gull flocks wheeling over the cliffs.
-import { HARBOUR, ISLANDS, LIGHTHOUSE, BRIDGE } from './config.js';
+// Living islands: wind-swaying instanced palms and rainforest, Port Coral harbour town with lit
+// windows, chimney vents, pier, dock cranes, fluttering wind flags and church tower.
+import { HARBOUR, LIGHTHOUSE, BRIDGE } from './config.js';
 import { terrainHeightAt, terrainSlopeAt, isOnRunwayPlateau } from './terrain-islands.js';
 import { createSeededRandom } from './rng.js';
 import { createGlowLights } from './glow-lights.js';
+
+function applyPalmWindSway(material, uniforms) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uWindTime = uniforms.uWindTime;
+    shader.uniforms.uWindVec = uniforms.uWindVec;
+    shader.vertexShader = 'uniform float uWindTime;\nuniform vec2 uWindVec;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      float swayH = clamp(transformed.y / 9.5, 0.0, 1.0);
+      float swayAmt = swayH * swayH;
+      #ifdef USE_INSTANCING
+      float swayPhase = instanceMatrix[3].x * 0.07 + instanceMatrix[3].z * 0.09;
+      vec2 ax = normalize(instanceMatrix[0].xz + vec2(1e-5, 0.0));
+      vec2 az = normalize(instanceMatrix[2].xz + vec2(0.0, 1e-5));
+      vec2 localWind = vec2(dot(uWindVec, ax), dot(uWindVec, az));
+      #else
+      float swayPhase = 0.0;
+      vec2 localWind = uWindVec;
+      #endif
+      float gust = sin(uWindTime * 2.1 + swayPhase) * 0.45 + sin(uWindTime * 3.7 + swayPhase * 1.7) * 0.18;
+      float wSpeed = clamp(length(uWindVec) * 0.14, 0.35, 2.2);
+      transformed.x += (localWind.x * 0.09 + gust * 0.5 * wSpeed) * swayAmt;
+      transformed.z += (localWind.y * 0.09 + gust * 0.35 * wSpeed) * swayAmt;
+    `);
+  };
+  return material;
+}
+
+export function swayIslandPalms(forests, wind, time) {
+  const u = forests.userData.windUniforms;
+  if (!u) return;
+  u.uWindTime.value = time;
+  u.uWindVec.value.set(wind.x, wind.z);
+}
 
 function buildPalmTrunkGeometry() {
   const g = new THREE.CylinderGeometry(0.22, 0.42, 9, 5, 5);
@@ -70,10 +103,12 @@ export function plantIslandForests(seed) {
   }
   const group = new THREE.Group();
   group.name = 'island-forests';
+  const windUniforms = { uWindTime: { value: 0 }, uWindVec: { value: new THREE.Vector2(3, -2) } };
+  group.userData.windUniforms = windUniforms;
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
-  const trunkMesh = new THREE.InstancedMesh(buildPalmTrunkGeometry(), new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 1, flatShading: true }), palms.length);
-  const crownMesh = new THREE.InstancedMesh(buildPalmCrownGeometry(), new THREE.MeshStandardMaterial({ color: 0x4f9a35, roughness: 0.9, side: THREE.DoubleSide, flatShading: true }), palms.length);
+  const trunkMesh = new THREE.InstancedMesh(buildPalmTrunkGeometry(), applyPalmWindSway(new THREE.MeshStandardMaterial({ color: 0x8a6a4a, roughness: 1, flatShading: true }), windUniforms), palms.length);
+  const crownMesh = new THREE.InstancedMesh(buildPalmCrownGeometry(), applyPalmWindSway(new THREE.MeshStandardMaterial({ color: 0x4f9a35, roughness: 0.9, side: THREE.DoubleSide, flatShading: true }), windUniforms), palms.length);
   palms.forEach((t, i) => {
     m.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(up, t.r), s.setScalar(t.s));
     trunkMesh.setMatrixAt(i, m);
@@ -169,11 +204,17 @@ export function buildHarbourTown(seed) {
   bodies.castShadow = roofs.castShadow = true;
   bodies.receiveShadow = roofs.receiveShadow = true;
   group.add(bodies, roofs);
+  const chimneys = [];
+  const stride = Math.max(1, Math.floor(houses.length / 12));
+  for (let i = 0; i < houses.length && chimneys.length < 12; i += stride) {
+    const hs = houses[i];
+    chimneys.push(new THREE.Vector3(hs.x, hs.y + hs.hgt + hs.w * 0.55, hs.z));
+  }
   const church = buildChurch(HARBOUR.x - 120, HARBOUR.z - 40);
-  group.add(church);
+  group.add(church.group);
   const pier = buildPierAndCargo();
   group.add(pier.group);
-  return { group, bodyMaterial, pierEnd: pier.pierEnd, cranes: pier.cranes, flags: pier.flags, houseCount: houses.length };
+  return { group, bodyMaterial, churchBelfry: church.belfryMaterial, pierEnd: pier.pierEnd, pierShore: pier.shore, cranes: pier.cranes, flags: pier.flags, chimneys, houseCount: houses.length };
 }
 
 function buildChurch(x, z) {
@@ -189,14 +230,15 @@ function buildChurch(x, z) {
   naveRoof.position.y = 9;
   const tower = new THREE.Mesh(new THREE.BoxGeometry(6, 26, 6), white);
   tower.position.set(0, 13, -13);
-  const belfry = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4, 6.4), new THREE.MeshStandardMaterial({ color: 0xffe2a0, emissive: 0xffc070, emissiveIntensity: 0.6 }));
+  const belfryMaterial = new THREE.MeshStandardMaterial({ color: 0xffe2a0, emissive: 0xffc070, emissiveIntensity: 0.6 });
+  const belfry = new THREE.Mesh(new THREE.BoxGeometry(6.4, 4, 6.4), belfryMaterial);
   belfry.position.set(0, 24, -13);
   const spire = new THREE.Mesh(new THREE.ConeGeometry(4.4, 11, 4), terracotta);
   spire.rotation.y = Math.PI / 4;
   spire.position.set(0, 31.5, -13);
   for (const mesh of [nave, naveRoof, tower, spire]) { mesh.castShadow = true; mesh.receiveShadow = true; }
   group.add(nave, naveRoof, tower, belfry, spire);
-  return group;
+  return { group, belfryMaterial };
 }
 
 function buildPierAndCargo() {
@@ -234,7 +276,7 @@ function buildPierAndCargo() {
   const lamps = [];
   for (let x = shore - 160; x < shore + length; x += 22) lamps.push({ x, y: x < shore ? terrainHeightAt(x, z + 9) + 5 : 6, z: z + 9, colour: 0xffcf80, size: 3.5 });
   group.add(createGlowLights(lamps, { minPixels: 1.6 }));
-  return { group, cranes, flags, pierEnd: new THREE.Vector3(shore + length, 0, z) };
+  return { group, cranes, flags, shore, pierEnd: new THREE.Vector3(shore + length, 0, z) };
 }
 
 function buildWindFlag(x, y, z, colour) {
@@ -356,116 +398,4 @@ function buildPierheadLight(x, z) {
   lamp.position.y = 9.6;
   group.add(tower, band, lamp, createGlowLights([{ x: 0, y: 9.8, z: 0, colour: 0x6dff9a, size: 9 }], { minPixels: 4 }));
   return group;
-}
-
-function paintWakeTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64; canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, 64, 256);
-  for (const side of [-1, 1]) {
-    const g = ctx.createLinearGradient(0, 256, 0, 0); // apex at the stern, fading behind the boat
-    g.addColorStop(0, 'rgba(255,255,255,0.9)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.strokeStyle = g;
-    ctx.lineWidth = 7;
-    ctx.beginPath(); ctx.moveTo(32, 256); ctx.lineTo(32 + side * 30, 0); ctx.stroke();
-  }
-  return new THREE.CanvasTexture(canvas);
-}
-
-const wakeAssets = { geometry: null, material: null };
-
-// A V-shaped wake trailing behind the stern (+Z); geometry and material shared by the whole fleet.
-function createBoatWake() {
-  wakeAssets.geometry ??= new THREE.PlaneGeometry(9, 34).rotateX(-Math.PI / 2).rotateY(Math.PI).translate(0, 0.3, 21);
-  wakeAssets.material ??= new THREE.MeshBasicMaterial({ color: 0xffffff, alphaMap: paintWakeTexture(), transparent: true, opacity: 0.55, depthWrite: false });
-  const wake = new THREE.Mesh(wakeAssets.geometry, wakeAssets.material);
-  wake.renderOrder = 4;
-  return wake;
-}
-
-function buildSailboat(rng) {
-  const group = new THREE.Group();
-  const shape = new THREE.Shape();
-  shape.moveTo(-1.4, 0); shape.lineTo(1.4, 0); shape.lineTo(1.0, -1.1); shape.lineTo(-1.0, -1.1); shape.closePath();
-  const hull = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 9, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: rng.pick([0xffffff, 0x2a4d6e, 0xd2583c]), roughness: 0.6, flatShading: true }));
-  hull.position.set(0, 0.9, -4.5);
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 12, 4), new THREE.MeshStandardMaterial({ color: 0xdddddd }));
-  mast.position.y = 6.8;
-  const sailShape = new THREE.Shape();
-  sailShape.moveTo(0, 0); sailShape.lineTo(0, 10.5); sailShape.lineTo(4.6, 0); sailShape.closePath();
-  const sail = new THREE.Mesh(new THREE.ShapeGeometry(sailShape), new THREE.MeshStandardMaterial({ color: 0xfffaf0, side: THREE.DoubleSide, roughness: 0.9 }));
-  sail.rotation.y = Math.PI / 2 + 0.3;
-  sail.position.set(0, 1.6, 0.4);
-  group.add(hull, mast, sail);
-  group.traverse((o) => { o.castShadow = true; });
-  group.add(createBoatWake());
-  return group;
-}
-
-export function launchSailboats(seed) {
-  const rng = createSeededRandom(seed * 23 + 9);
-  const boats = [];
-  const group = new THREE.Group();
-  group.name = 'sailboats';
-  const anchors = [[700, -60], [560, -260], [720, 260], [1180, 60], [HARBOUR.x + 350, HARBOUR.z + 150], [HARBOUR.x + 420, HARBOUR.z - 260], [-60, 1350], [2300, 300], [1900, -1100], [-1400, -100], [2400, 2200], [-200, 2300], [3300, 400]];
-  for (const [ax, az] of anchors) {
-    const x = ax + rng.range(-80, 80), z = az + rng.range(-80, 80);
-    if (terrainHeightAt(x, z) > -2) continue;
-    const boat = buildSailboat(rng);
-    boat.position.set(x, 0, z);
-    boat.rotation.y = rng.range(0, Math.PI * 2);
-    group.add(boat);
-    boats.push({ mesh: boat, cx: x, cz: z, radius: rng.range(60, 140), speed: rng.range(0.02, 0.05) * (rng.chance(0.5) ? 1 : -1), phase: rng.range(0, 6.28) });
-  }
-  return { group, boats };
-}
-
-export function sailBoatsAround(fleet, time) {
-  for (const b of fleet.boats) {
-    const a = b.phase + time * b.speed;
-    b.mesh.position.set(b.cx + Math.cos(a) * b.radius, Math.sin(time * 1.3 + b.phase) * 0.25, b.cz + Math.sin(a) * b.radius);
-    b.mesh.rotation.set(Math.sin(time * 0.9 + b.phase) * 0.05, -a + (b.speed > 0 ? Math.PI : 0), 0.12 * Math.sign(b.speed));
-  }
-}
-
-export function releaseGullFlocks(seed) {
-  const rng = createSeededRandom(seed * 3 + 1);
-  const wing = new THREE.BufferGeometry();
-  wing.setAttribute('position', new THREE.Float32BufferAttribute([
-    0, 0, -0.5, -1.6, 0.1, 0.1, 0, 0, 0.4,
-    0, 0, -0.5, 0, 0, 0.4, 1.6, 0.1, 0.1,
-  ], 3));
-  wing.computeVertexNormals();
-  const material = new THREE.MeshStandardMaterial({ color: 0xf2f0ea, side: THREE.DoubleSide, roughness: 0.8 });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.flapTime = { value: 0 };
-    material.userData.shader = shader;
-    shader.vertexShader = 'uniform float flapTime;\n' + shader.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n transformed.y += abs(transformed.x) * sin(flapTime * 9.0 + float(gl_InstanceID) * 1.7) * 0.7;');
-  };
-  const centres = [[790, 196, -150], [HARBOUR.x + 80, 55, HARBOUR.z], [LIGHTHOUSE.x - 40, 95, LIGHTHOUSE.z + 30], [ISLANDS.beaconPoint.x - 200, 70, ISLANDS.beaconPoint.z + 250], [-300, 70, 1250]];
-  const birds = [];
-  for (const [cx, cy, cz] of centres) {
-    for (let i = 0; i < 9; i++) birds.push({ cx, cy: cy + rng.range(-12, 12), cz, radius: rng.range(30, 80), speed: rng.range(0.25, 0.45), phase: rng.range(0, 6.28) });
-  }
-  const mesh = new THREE.InstancedMesh(wing, material, birds.length);
-  mesh.frustumCulled = false;
-  mesh.name = 'gull-flocks';
-  return { mesh, birds, material, matrix: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler() };
-}
-
-export function wheelGullFlocks(flocks, time) {
-  if (flocks.material.userData.shader) flocks.material.userData.shader.uniforms.flapTime.value = time;
-  const p = new THREE.Vector3(), s = new THREE.Vector3(2.1, 2.1, 2.1);
-  flocks.birds.forEach((b, i) => {
-    const a = b.phase + time * b.speed;
-    p.set(b.cx + Math.cos(a) * b.radius, b.cy + Math.sin(a * 2) * 4, b.cz + Math.sin(a) * b.radius);
-    flocks.e.set(0, Math.PI - a, 0.35);
-    flocks.q.setFromEuler(flocks.e);
-    flocks.mesh.setMatrixAt(i, flocks.matrix.compose(p, flocks.q, s));
-  });
-  flocks.mesh.instanceMatrix.needsUpdate = true;
 }

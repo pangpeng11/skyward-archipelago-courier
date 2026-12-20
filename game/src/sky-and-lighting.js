@@ -1,6 +1,6 @@
-// Sky dome, sun, fog and light rig. A "mood" (golden hour, dusk, storm) drives them all together.
-import { MOODS } from './config.js';
-import { lerp } from './rng.js';
+// Sky dome, sun, fog and light rig. A single time-of-day scalar drives sky, fog, water and town lights.
+import { MOODS, DAY_CYCLE } from './config.js';
+import { clamp, lerp } from './rng.js';
 
 export function sunDirectionFromMood(mood, target = new THREE.Vector3()) {
   const el = THREE.MathUtils.degToRad(mood.sunElevation);
@@ -8,7 +8,9 @@ export function sunDirectionFromMood(mood, target = new THREE.Vector3()) {
   return target.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
 }
 
-const moodColourKeys = new Set(['sunColor', 'zenith', 'skyMid', 'horizon', 'haze', 'ground', 'hemiSky', 'cloudLit', 'cloudShade']);
+const moodColourKeys = new Set([
+  'sunColor', 'zenith', 'skyMid', 'horizon', 'haze', 'ground', 'hemiSky', 'cloudLit', 'cloudShade', 'waterShallow', 'waterDeep',
+]);
 
 export function blendMoods(a, b, t) {
   const out = {};
@@ -17,6 +19,18 @@ export function blendMoods(a, b, t) {
     out[key] = moodColourKeys.has(key) ? new THREE.Color(a[key]).lerp(new THREE.Color(b[key]), t).getHex() : lerp(a[key], b[key], t);
   }
   return out;
+}
+
+// Samples the authored keyframe table from one time-of-day scalar t in [0, 1].
+export function sampleTimeOfDayMood(t) {
+  const s = clamp(t, 0, 1);
+  for (let i = 0; i < DAY_CYCLE.length - 1; i++) {
+    const a = DAY_CYCLE[i], b = DAY_CYCLE[i + 1];
+    if (s <= b.t || i === DAY_CYCLE.length - 2) {
+      return blendMoods(a.mood, b.mood, clamp((s - a.t) / (b.t - a.t), 0, 1));
+    }
+  }
+  return DAY_CYCLE[DAY_CYCLE.length - 1].mood;
 }
 
 const skyVertexShader = /* glsl */`

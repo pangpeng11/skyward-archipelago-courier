@@ -15,7 +15,7 @@ const SHOT_PLANS = {
     mission: 0, mood: { ...MOODS.golden, sunAzimuth: 302, sunElevation: 7.5 },
     prepare: (rt, sim, world) => {
       rt.skipTo(1);
-      [[347, -134], [549, -124]].forEach(([x, z], i) => Object.assign(world.fleet.boats[i], { cx: x, cz: z, radius: 2 }));
+      [[347, -134], [549, -124]].forEach(([x, z], i) => Object.assign(world.life.fleet.sailboats[i], { cx: x, cz: z, radius: 2 }));
     },
     pose: { position: [866, 170, 100], headingDeg: 326.3, pitchDeg: 3, bankDeg: -10, speed: 63, gearDown: false, throttle: 0.82 },
     controls: { rollInput: -0.2, pitchInput: 0.1, flaps: 0 },
@@ -88,11 +88,18 @@ export function stageScreenshot(name, { session, world, particles, renderFrame, 
   session.hud.messages.length = 0;
   let time = plan.time - warmup;
   session.runtime.update(plan.time - warmup, sim, time);
-  const stagingWind = new THREE.Vector3(3, 0, -2);
-  for (let t = 0; t < 40; t += 0.1) { // let the volcano plume build up before the moment
-    emitSmokeColumn(particles, world.crater.smokeVent, 0x7a6e68, 3.5, 0.1, 30, 9, 60);
-    updateParticleSystem(particles, 0.1, stagingWind, 720, 60);
+  const stagingWind = new THREE.Vector3(8.5, 0, -2.5);
+  const plumeTint = name === 'landing' ? 0x8c787c : 0xc4b5aa;
+  for (let t = 0; t < 45; t += 0.15) { // let the volcano plume and harbour chimney smoke build up before the moment
+    emitSmokeColumn(particles, world.crater.smokeVent, plumeTint, 4.2, 0.15, 30, 10, 62, { alpha: 0.28, lifeMin: 13, lifeMax: 20, growScale: 0.5 });
+    if (name === 'mission') {
+      for (let i = 0; i < world.town.chimneys.length; i += 2) {
+        emitSmokeColumn(particles, world.town.chimneys[i], 0xe2dcd4, 0.65, 0.15, 0.8, 3.2, 2.4, { alpha: 0.24, lifeMin: 5, lifeMax: 8, growScale: 0.55 });
+      }
+    }
+    updateParticleSystem(particles, 0.15, stagingWind, 720, 60);
   }
+  const pixelScale = 720 / (2 * Math.tan(THREE.MathUtils.degToRad(plan.camera.fov ?? 60) / 2));
   for (let t = 0; t < warmup; t += dt) {
     time += dt;
     sim.position.addScaledVector(velocity, dt);
@@ -102,7 +109,7 @@ export function stageScreenshot(name, { session, world, particles, renderFrame, 
     if (sim.position.y < 9) emitWaterSpray(particles, sim.position.clone().setY(0.3), sim.velocity, 0.6);
     updateWingtipVortexTrails(session.vortex, sim, plan.trails ?? 0.6);
     animateAircraftParts(session.model, sim, dt, time);
-    animateArchipelago(world, { time, dt, focus: sim.position, camera: session.camera, wind: stagingWind, particles, aircraftPosition: sim.position });
+    animateArchipelago(world, { time, dt, focus: sim.position, camera: session.camera, wind: stagingWind, particles, aircraftPosition: sim.position, playerVelocity: sim.velocity, pixelScale });
     updateParticleSystem(particles, dt, stagingWind, 720, 60);
   }
   sim.gLoad = 1.0 + Math.abs(plan.pose.bankDeg) / 60;
