@@ -118,7 +118,8 @@ function drawVerticalTape(ctx, x, cy, w, h, value, step, labelEvery, unit, title
     const tickX = options.side === 'left' ? x + w - 4 : x + 4;
     const dir = options.side === 'left' ? -1 : 1;
     ctx.beginPath(); ctx.moveTo(tickX, ty); ctx.lineTo(tickX + dir * (major ? 12 : 6), ty); ctx.stroke();
-    if (major) ctx.fillText(formatThousands(v), options.side === 'left' ? x + w - 20 : x + 20, ty + 5);
+    const labelFits = ty > cy - h / 2 + 14 && ty < cy + h / 2 - 8;
+    if (major && labelFits) ctx.fillText(formatThousands(v), options.side === 'left' ? x + w - 20 : x + 20, ty + 5);
   }
   ctx.restore();
   const boxW = w + 18, boxX = options.side === 'left' ? x - 6 : x - 12;
@@ -400,8 +401,8 @@ function drawMessages(ctx, hud, width, height, dt) {
 // Darkens the frame edges a touch so the eye settles on the aircraft and the horizon.
 function drawCinematicVignette(ctx, width, height) {
   const g = ctx.createRadialGradient(width / 2, height * 0.48, Math.min(width, height) * 0.38, width / 2, height * 0.48, Math.hypot(width, height) * 0.62);
-  g.addColorStop(0, 'rgba(10,6,20,0)');
-  g.addColorStop(1, 'rgba(10,6,20,0.38)');
+  g.addColorStop(0, 'rgba(20,8,16,0)');
+  g.addColorStop(1, 'rgba(20,8,16,0.46)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, width, height);
 }

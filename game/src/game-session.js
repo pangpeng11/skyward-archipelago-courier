@@ -17,7 +17,7 @@ import { terrainHeightAt } from './terrain-islands.js';
 import { createSeededRandom } from './rng.js';
 
 export function createFlightSession({ world, scene, camera, audio, hud, input, particles, seed }) {
-  const model = buildKittiwakeAircraft(world.envMap);
+  const model = buildKittiwakeAircraft(world.envMap, world.lights.sunDirection);
   scene.add(model.root);
   const vortex = createWingtipVortexTrails();
   for (const t of vortex.trails) scene.add(t.mesh);

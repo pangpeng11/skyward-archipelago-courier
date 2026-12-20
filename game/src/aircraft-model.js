@@ -146,13 +146,31 @@ function buildFloatPontoon(material) {
   return mesh;
 }
 
-export function buildKittiwakeAircraft(envMap) {
+// Golden rim light on the paintwork: strongest on edges that face the low sun or sit against it.
+function addSunRimGlow(material, rim) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.rimSunDirection = rim.sunDirection;
+    shader.uniforms.rimColour = rim.colour;
+    shader.uniforms.rimStrength = rim.strength;
+    shader.fragmentShader = 'uniform vec3 rimSunDirection;\nuniform vec3 rimColour;\nuniform float rimStrength;\n' + shader.fragmentShader.replace('#include <tonemapping_fragment>', `
+      vec3 rimSunView = normalize((viewMatrix * vec4(rimSunDirection, 0.0)).xyz);
+      float rimFresnel = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 4.0);
+      float rimSunSide = clamp(dot(normal, rimSunView) * 0.6 + 0.55, 0.0, 1.0);
+      float rimBacklit = 0.35 + clamp(-rimSunView.z, 0.0, 1.0) * 0.65;
+      gl_FragColor.rgb += rimColour * rimFresnel * rimSunSide * rimBacklit * rimStrength;
+      #include <tonemapping_fragment>`);
+  };
+  return material;
+}
+
+export function buildKittiwakeAircraft(envMap, sunDirection = new THREE.Vector3(0, 1, 0)) {
+  const rim = { sunDirection: { value: sunDirection }, colour: { value: new THREE.Color(0xffb26a) }, strength: { value: 0.55 } };
   const root = new THREE.Group();
   root.name = 'kittiwake-k2';
-  const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.15, envMap, envMapIntensity: 0.9 });
+  const paint = addSunRimGlow(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.36, metalness: 0.15, envMap, envMapIntensity: 1.0 }), rim);
   const dark = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.5, metalness: 0.4, envMap });
-  const coralPaint = new THREE.MeshStandardMaterial({ color: 0xd8553a, roughness: 0.4, metalness: 0.1, envMap });
-  const creamPaint = new THREE.MeshStandardMaterial({ color: 0xf2ebdc, roughness: 0.4, metalness: 0.1, envMap });
+  const coralPaint = addSunRimGlow(new THREE.MeshStandardMaterial({ color: 0xe05a3c, roughness: 0.38, metalness: 0.1, envMap }), rim);
+  const creamPaint = addSunRimGlow(new THREE.MeshStandardMaterial({ color: 0xf6efe0, roughness: 0.38, metalness: 0.1, envMap }), rim);
   const glass = new THREE.MeshStandardMaterial({ color: 0x23495a, roughness: 0.04, metalness: 0.9, envMap, envMapIntensity: 1.6, transparent: true, opacity: 0.62 });
 
   const fuselageSections = [
@@ -325,7 +343,7 @@ export function buildKittiwakeAircraft(envMap) {
   }
 
   // Floats with retractable wheels.
-  const floatMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, envMap });
+  const floatMaterial = addSunRimGlow(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.1, envMap }), rim);
   const wheels = [];
   const tyre = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.9 });
   const wheelGeometry = new THREE.CylinderGeometry(0.3, 0.3, 0.18, 12);

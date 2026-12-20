@@ -12,8 +12,11 @@ import { postHudMessage } from './hud-instruments.js';
 
 const SHOT_PLANS = {
   cover: {
-    mission: 0, mood: { ...MOODS.golden, sunAzimuth: 292, sunElevation: 9 },
-    prepare: (rt) => rt.skipTo(1),
+    mission: 0, mood: { ...MOODS.golden, sunAzimuth: 302, sunElevation: 7.5 },
+    prepare: (rt, sim, world) => {
+      rt.skipTo(1);
+      [[347, -134], [549, -124]].forEach(([x, z], i) => Object.assign(world.fleet.boats[i], { cx: x, cz: z, radius: 2 }));
+    },
     pose: { position: [866, 170, 100], headingDeg: 326.3, pitchDeg: 3, bankDeg: -10, speed: 63, gearDown: false, throttle: 0.82 },
     controls: { rollInput: -0.2, pitchInput: 0.1, flaps: 0 },
     camera: { mode: 'chase', back: 12.5, up: 2.3, side: -1.9, lookAhead: 70, lookUp: 2.3, fov: 58, bankFollow: 0.3 },
@@ -22,17 +25,17 @@ const SHOT_PLANS = {
   cockpit: {
     mission: 0, mood: { ...MOODS.golden, sunAzimuth: 238, sunElevation: 12 },
     prepare: (rt) => rt.skipTo(12),
-    pose: { position: [-45, 32, 835], headingDeg: 180, pitchDeg: -1.5, bankDeg: 4, speed: 58, gearDown: false, throttle: 0.7 },
-    controls: { rollInput: 0.08, pitchInput: -0.05, flaps: 0 },
+    pose: { position: [-45, 32, 835], headingDeg: 180, pitchDeg: -1.5, bankDeg: 9, speed: 58, gearDown: false, throttle: 0.7 },
+    controls: { rollInput: 0.25, pitchInput: -0.05, flaps: 0 },
     camera: { mode: 'cockpit' },
     time: 218.6,
   },
   mission: {
-    mission: 1, mood: { ...MOODS.golden, sunAzimuth: 172, sunElevation: 14 },
+    mission: 1, mood: { ...MOODS.golden, sunAzimuth: 198, sunElevation: 12 },
     prepare: (rt) => rt.setPhase('toHarbour'),
-    pose: { position: [-150, 24, 1305], headingDeg: 272, pitchDeg: 1, bankDeg: -6, speed: 38, gearDown: false, throttle: 0.3 },
+    pose: { position: [-150, 17, 1305], headingDeg: 272, pitchDeg: 1.5, bankDeg: -6, speed: 37, gearDown: false, throttle: 0.3 },
     controls: { rollInput: -0.08, pitchInput: 0.05, flaps: 2 },
-    camera: { mode: 'chase', back: 16, up: 4.2, side: -6.5, lookAhead: 90, lookUp: -4, fov: 60, bankFollow: 0.4 },
+    camera: { mode: 'chase', back: 15, up: 4.6, side: -6.5, lookAhead: 90, lookUp: -3.5, fov: 60, bankFollow: 0.4 },
     trails: 0.2,
     time: 96.4,
   },
@@ -41,7 +44,7 @@ const SHOT_PLANS = {
     prepare: (rt) => rt.setPhase('toRunway'),
     pose: { position: [1000, 29, 2300], headingDeg: 0, pitchDeg: 3.5, bankDeg: 1.5, speed: 34, gearDown: true, throttle: 0.32 },
     controls: { rollInput: 0.02, pitchInput: 0.15, flaps: 2, landingLight: true },
-    camera: { mode: 'chase', back: 17, up: 6.5, side: -5, lookAhead: 120, lookUp: -14, fov: 60, bankFollow: 0.2 },
+    camera: { mode: 'chase', back: 13.5, up: 5.2, side: -3.6, lookAhead: 120, lookUp: -12, fov: 60, bankFollow: 0.2 },
     trails: 0.15,
     time: 377.2,
   },
@@ -70,7 +73,7 @@ export function stageScreenshot(name, { session, world, particles, renderFrame, 
   startMission(session, plan.mission);
   MOODS.staged = plan.mood;
   setArchipelagoMood(world, 'staged', session.mission.storm);
-  plan.prepare(session.runtime, session.sim);
+  plan.prepare(session.runtime, session.sim, world);
   const sim = session.sim;
   const final = new THREE.Vector3(...plan.pose.position);
   const warmup = 2.4, dt = 1 / 60;

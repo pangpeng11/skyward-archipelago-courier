@@ -355,6 +355,18 @@ function paintPanelBackground(ctx) {
   ctx.fillText('KITTIWAKE K-2', 22, PANEL_H - 10);
 }
 
+// Late sun slanting through the windscreen across the panel face.
+function paintRakingSunlight(ctx) {
+  const rake = ctx.createLinearGradient(0, 0, PANEL_W * 0.8, PANEL_H);
+  rake.addColorStop(0, 'rgba(255,190,120,0)');
+  rake.addColorStop(0.32, 'rgba(255,196,128,0.07)');
+  rake.addColorStop(0.45, 'rgba(255,214,160,0.2)');
+  rake.addColorStop(0.58, 'rgba(255,196,128,0.05)');
+  rake.addColorStop(1, 'rgba(0,0,0,0.22)');
+  ctx.fillStyle = rake;
+  ctx.fillRect(0, 0, PANEL_W, PANEL_H);
+}
+
 export function paintInstrumentPanel(panel, sim, chart, objective) {
   const ctx = panel.ctx;
   paintPanelBackground(ctx);
@@ -371,6 +383,7 @@ export function paintInstrumentPanel(panel, sim, chart, objective) {
   drawFuelAndDamageGauge(ctx, 568, 236, 56, sim.fuel, sim.damage);
   drawGpsMovingMap(ctx, 650, 26, 200, 262, sim, chart, objective);
   drawAnnunciators(ctx, 880, 30, sim);
+  paintRakingSunlight(ctx);
   panel.texture.needsUpdate = true;
 }
 
@@ -379,7 +392,7 @@ function buildYoke(material, accent) {
   const column = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 8), material);
   column.rotation.x = Math.PI / 2;
   column.position.z = -0.21;
-  const horn = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.017, 6, 18, Math.PI), material);
+  const horn = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.02, 8, 20, Math.PI), material);
   horn.rotation.z = Math.PI;
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.03, 12), accent);
   hub.rotation.x = Math.PI / 2;
@@ -387,7 +400,7 @@ function buildYoke(material, accent) {
   wheel.add(horn, hub);
   for (const side of [-1, 1]) {
     const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.11, 8), material);
-    grip.position.set(side * 0.13, -0.04, 0);
+    grip.position.set(side * 0.15, -0.04, 0);
     wheel.add(grip);
   }
   yoke.add(column, wheel);
@@ -399,7 +412,7 @@ export function buildCockpitInterior() {
   const group = new THREE.Group();
   scene.add(group);
   const hemi = new THREE.HemisphereLight(0xdcecff, 0x6a5a4e, 2.2);
-  const sun = new THREE.DirectionalLight(0xffd2a0, 2.2);
+  const sun = new THREE.DirectionalLight(0xffc890, 3.2);
   scene.add(hemi, sun, sun.target);
   const matte = new THREE.MeshStandardMaterial({ color: 0x3b4047, roughness: 0.9 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x5a616b, roughness: 0.6 });
@@ -453,9 +466,9 @@ export function buildCockpitInterior() {
 
   const yokes = [-0.33, 0.33].map((x) => {
     const { yoke, wheel } = buildYoke(matte, coral);
-    yoke.position.set(x, 0.2, -1.55);
+    yoke.position.set(x, 0.36, -1.75);
     group.add(yoke);
-    return { yoke, wheel, restZ: -1.55 };
+    return { yoke, wheel, restZ: -1.75 };
   });
   const centreConsole = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.32), trim);
   centreConsole.position.set(0, 0.2, -1.78);

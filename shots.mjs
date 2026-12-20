@@ -54,7 +54,7 @@ for (const shot of plan) {
   page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') problems.push(`${m.type()}: ${m.text()}`); });
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   const started = Date.now();
-  await page.goto(`http://127.0.0.1:${port}/${shot.query}`);
+  await page.goto(`http://127.0.0.1:${port}/${shot.query}`, { timeout: 180000 });
   await page.waitForFunction(() => window.__shotReady === true, null, { timeout: 240000 });
   let quality = 84, buffer;
   do {

@@ -140,13 +140,13 @@ export function buildHarbourTown(seed) {
   const group = new THREE.Group();
   group.name = 'port-coral-town';
   const houses = [];
-  for (let gx = -320; gx <= 320; gx += 19) {
-    for (let gz = -300; gz <= 300; gz += 19) {
-      const x = HARBOUR.x - 140 + gx + rng.range(-5, 5), z = HARBOUR.z + gz + rng.range(-5, 5);
-      if (Math.hypot(gx * 0.9, gz) > 310) continue;
+  for (let gx = -360; gx <= 360; gx += 15.5) {
+    for (let gz = -340; gz <= 340; gz += 15.5) {
+      const x = HARBOUR.x - 140 + gx + rng.range(-4, 4), z = HARBOUR.z + gz + rng.range(-4, 4);
+      if (Math.hypot(gx * 0.9, gz) > 350) continue;
       const h = terrainHeightAt(x, z);
-      if (h < 1.6 || h > 60 || terrainSlopeAt(x, z) > 0.42 || rng.chance(0.18)) continue;
-      houses.push({ x, z, y: h, w: rng.range(6, 10), d: rng.range(6, 9), hgt: rng.range(4.5, 8.5), r: rng.range(-0.25, 0.25) + (rng.chance(0.5) ? 0 : Math.PI / 2) });
+      if (h < 1.6 || h > 70 || terrainSlopeAt(x, z) > 0.45 || rng.chance(0.1)) continue;
+      houses.push({ x, z, y: h, w: rng.range(5.5, 9.5), d: rng.range(5.5, 8.5), hgt: rng.chance(0.15) ? rng.range(9, 13) : rng.range(4.5, 8.5), r: rng.range(-0.25, 0.25) + (rng.chance(0.5) ? 0 : Math.PI / 2) });
     }
   }
   const facade = paintHouseFacade(false), windows = paintHouseFacade(true);
@@ -227,18 +227,98 @@ function buildPierAndCargo() {
     crate.castShadow = true;
     group.add(crate);
   }
-  const crane = new THREE.Group();
-  crane.position.set(shore + length - 6, 2, z + 3);
-  const mast = new THREE.Mesh(new THREE.BoxGeometry(1, 16, 1), new THREE.MeshStandardMaterial({ color: 0xe3b04b }));
-  mast.position.y = 8;
-  const jib = new THREE.Mesh(new THREE.BoxGeometry(14, 0.8, 0.8), new THREE.MeshStandardMaterial({ color: 0xe3b04b }));
-  jib.position.set(4, 16, 0);
-  crane.add(mast, jib);
-  group.add(crane);
+  group.add(...[[shore + length - 6, z + 3, 0.2], [shore + 40, z - 6, 2.6], [shore - 30, z + 14, -0.6]].map(([cx, cz, turn]) => buildDockCrane(cx, cz, turn)));
+  group.add(buildWaterfrontSheds(shore, z), buildMooredBoats(shore, length, z), buildPierheadLight(shore + length + 8, z));
   const lamps = [];
   for (let x = shore - 160; x < shore + length; x += 22) lamps.push({ x, y: x < shore ? terrainHeightAt(x, z + 9) + 5 : 6, z: z + 9, colour: 0xffcf80, size: 3.5 });
   group.add(createGlowLights(lamps, { minPixels: 1.6 }));
   return { group, pierEnd: new THREE.Vector3(shore + length, 0, z) };
+}
+
+function buildDockCrane(x, z, turn) {
+  const crane = new THREE.Group();
+  crane.position.set(x, 2, z);
+  crane.rotation.y = turn;
+  const steel = new THREE.MeshStandardMaterial({ color: 0xe8a93a, roughness: 0.6, flatShading: true });
+  for (const [lx, lz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.7, 22, 0.7), steel);
+    leg.position.set(lx, 11, lz);
+    crane.add(leg);
+  }
+  const cab = new THREE.Mesh(new THREE.BoxGeometry(5, 3, 5), new THREE.MeshStandardMaterial({ color: 0xd2583c, roughness: 0.6 }));
+  cab.position.y = 23.5;
+  const jib = new THREE.Mesh(new THREE.BoxGeometry(30, 1.4, 1.4), steel);
+  jib.position.set(9, 25.5, 0);
+  const cable = new THREE.Mesh(new THREE.BoxGeometry(0.12, 14, 0.12), new THREE.MeshStandardMaterial({ color: 0x222222 }));
+  cable.position.set(20, 18.5, 0);
+  for (const part of [cab, jib]) part.castShadow = true;
+  crane.add(cab, jib, cable);
+  return crane;
+}
+
+function buildWaterfrontSheds(shore, z) {
+  const group = new THREE.Group();
+  const rng = createSeededRandom(404);
+  const walls = [0xd9cfbd, 0x9fb7b9, 0xc98d6a];
+  for (let i = 0; i < 4; i++) {
+    const sx = shore - 60 - (i % 2) * 34, sz = z - 70 + i * 46;
+    const ground = Math.max(terrainHeightAt(sx, sz), 1.5);
+    const shed = new THREE.Mesh(new THREE.BoxGeometry(26, 9, 18), new THREE.MeshStandardMaterial({ color: walls[i % 3], roughness: 0.85, flatShading: true }));
+    shed.position.set(sx, ground + 4, sz);
+    const roof = new THREE.Mesh(new THREE.CylinderGeometry(9.5, 9.5, 27, 10, 1, false, 0, Math.PI), new THREE.MeshStandardMaterial({ color: 0x6f7f86, roughness: 0.5, metalness: 0.3, flatShading: true }));
+    roof.rotation.set(0, 0, Math.PI / 2);
+    roof.scale.set(1, 1, 0.5);
+    roof.position.set(sx, ground + 8.5, sz);
+    shed.castShadow = roof.castShadow = shed.receiveShadow = true;
+    group.add(shed, roof);
+  }
+  const containerColours = [0xd2583c, 0x2f6f78, 0xe3b04b, 0x4a6fa8, 0xf2efe6];
+  const boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(6, 2.6, 2.5), new THREE.MeshStandardMaterial({ roughness: 0.7, flatShading: true }), 30);
+  const m = new THREE.Matrix4(), c = new THREE.Color();
+  for (let i = 0; i < 30; i++) {
+    const cx = shore - 16 - Math.floor(i / 10) * 7, cz = z - 40 + (i % 5) * 3, layer = Math.floor((i % 10) / 5);
+    m.makeTranslation(cx, Math.max(terrainHeightAt(cx, cz), 1.5) + 1.3 + layer * 2.6, cz + rng.range(-0.2, 0.2));
+    boxes.setMatrixAt(i, m);
+    boxes.setColorAt(i, c.setHex(containerColours[(i * 7) % containerColours.length]));
+  }
+  boxes.castShadow = true;
+  group.add(boxes);
+  return group;
+}
+
+function buildMooredBoats(shore, length, z) {
+  const count = 12;
+  const hulls = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 1.4, 8).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.6, flatShading: true }), count);
+  const cabins = new THREE.InstancedMesh(new THREE.BoxGeometry(2, 1.8, 2.6).translate(0, 2, 0.8), new THREE.MeshStandardMaterial({ color: 0xf4f1e8, roughness: 0.7 }), count);
+  const hullColours = [0x2a4d6e, 0xd2583c, 0x2f6f78, 0xf2efe6, 0xe3b04b];
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3(), c = new THREE.Color();
+  const up = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 ? 1 : -1;
+    p.set(shore + 10 + Math.floor(i / 2) * 20, 0, z + side * 9.5);
+    q.setFromAxisAngle(up, Math.PI / 2 + (i % 3) * 0.06);
+    m.compose(p, q, s);
+    hulls.setMatrixAt(i, m);
+    cabins.setMatrixAt(i, m);
+    hulls.setColorAt(i, c.setHex(hullColours[i % hullColours.length]));
+  }
+  hulls.castShadow = cabins.castShadow = true;
+  const group = new THREE.Group();
+  group.add(hulls, cabins);
+  return group;
+}
+
+function buildPierheadLight(x, z) {
+  const group = new THREE.Group();
+  group.position.set(x, 1.5, z);
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.5, 9, 10), new THREE.MeshStandardMaterial({ color: 0xf3efe6, roughness: 0.6 }));
+  tower.position.y = 4.5;
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.35, 2, 10), new THREE.MeshStandardMaterial({ color: 0x2f9a4a, roughness: 0.6 }));
+  band.position.y = 6;
+  const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 1.2, 8), new THREE.MeshStandardMaterial({ color: 0xbfffd0, emissive: 0x6dff9a, emissiveIntensity: 2 }));
+  lamp.position.y = 9.6;
+  group.add(tower, band, lamp, createGlowLights([{ x: 0, y: 9.8, z: 0, colour: 0x6dff9a, size: 9 }], { minPixels: 4 }));
+  return group;
 }
 
 function buildSailboat(rng) {
@@ -264,7 +344,7 @@ export function launchSailboats(seed) {
   const boats = [];
   const group = new THREE.Group();
   group.name = 'sailboats';
-  const anchors = [[720, 260], [1180, 60], [HARBOUR.x + 350, HARBOUR.z + 150], [HARBOUR.x + 420, HARBOUR.z - 260], [-60, 1350], [2300, 300], [1900, -1100], [-1400, -100], [2400, 2200], [-200, 2300], [3300, 400]];
+  const anchors = [[700, -60], [560, -260], [720, 260], [1180, 60], [HARBOUR.x + 350, HARBOUR.z + 150], [HARBOUR.x + 420, HARBOUR.z - 260], [-60, 1350], [2300, 300], [1900, -1100], [-1400, -100], [2400, 2200], [-200, 2300], [3300, 400]];
   for (const [ax, az] of anchors) {
     const x = ax + rng.range(-80, 80), z = az + rng.range(-80, 80);
     if (terrainHeightAt(x, z) > -2) continue;
@@ -313,7 +393,7 @@ export function releaseGullFlocks(seed) {
 
 export function wheelGullFlocks(flocks, time) {
   if (flocks.material.userData.shader) flocks.material.userData.shader.uniforms.flapTime.value = time;
-  const p = new THREE.Vector3(), s = new THREE.Vector3(1.4, 1.4, 1.4);
+  const p = new THREE.Vector3(), s = new THREE.Vector3(2.1, 2.1, 2.1);
   flocks.birds.forEach((b, i) => {
     const a = b.phase + time * b.speed;
     p.set(b.cx + Math.cos(a) * b.radius, b.cy + Math.sin(a * 2) * 4, b.cz + Math.sin(a) * b.radius);

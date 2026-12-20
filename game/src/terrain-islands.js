@@ -8,13 +8,15 @@ const islets = [];
 export function scatterIslets(seed) {
   const rng = createSeededRandom(seed * 977 + 11);
   islets.length = 0;
+  // Hand-placed outer islets that layer the horizon behind the airfield and the volcano.
+  islets.push({ x: -1350, z: -700, radius: 240, height: 58 }, { x: 1700, z: -2650, radius: 270, height: 72 }, { x: -2150, z: -3300, radius: 300, height: 90 });
   const avoid = [
     [ISLANDS.emberPeak.x, ISLANDS.emberPeak.z, 1900], [ISLANDS.gullKey.x, ISLANDS.gullKey.z, 1300],
     [ISLANDS.portCoral.x, ISLANDS.portCoral.z, 1250], [ISLANDS.beaconPoint.x, ISLANDS.beaconPoint.z, 600],
     [ISLANDS.windrow.x, ISLANDS.windrow.z, 1100],
   ];
   let guard = 0;
-  while (islets.length < 11 && guard++ < 400) {
+  while (islets.length < 14 && guard++ < 400) {
     const x = rng.range(-3900, 3900), z = rng.range(-3900, 3900);
     if (avoid.some(([ax, az, r]) => Math.hypot(x - ax, z - az) < r)) continue;
     if (islets.some((i) => Math.hypot(x - i.x, z - i.z) < 700)) continue;

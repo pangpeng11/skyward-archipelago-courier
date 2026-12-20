@@ -111,6 +111,13 @@ export function createCloudField(seed, { clusters = 70, horizonPuffs = 70 } = {}
     const a = i / 7 * Math.PI * 2 + 0.4;
     addCluster(ISLANDS.emberPeak.x + Math.cos(a) * 520, 720 + rng.range(0, 80), ISLANDS.emberPeak.z + Math.sin(a) * 520, 170, 9, 140);
   }
+  // Hero towers behind Mount Ember and a mid-distance bank give the sky layered depth.
+  for (const [x, y, z] of [[-2770, 900, -2000], [-1540, 1020, -3340], [140, 860, -4040], [2300, 940, -3600]]) addCluster(x, y, z, 330, 16, 230);
+  for (let i = 0; i < 44; i++) {
+    const a = rng.range(0, Math.PI * 2), r = rng.range(6000, 10000);
+    centres.push(Math.cos(a) * r, rng.range(380, 820), Math.sin(a) * r);
+    shapes.push(rng.range(500, 900), rng.range(0, Math.PI * 2), rng.range(0.3, 0.85));
+  }
   for (let i = 0; i < horizonPuffs; i++) {
     const a = rng.range(0, Math.PI * 2), r = rng.range(14000, 19000);
     centres.push(Math.cos(a) * r, rng.range(500, 1500), Math.sin(a) * r);

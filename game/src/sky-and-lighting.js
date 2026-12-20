@@ -8,7 +8,7 @@ export function sunDirectionFromMood(mood, target = new THREE.Vector3()) {
   return target.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize();
 }
 
-const moodColourKeys = new Set(['sunColor', 'zenith', 'horizon', 'haze', 'ground', 'hemiSky', 'cloudLit', 'cloudShade']);
+const moodColourKeys = new Set(['sunColor', 'zenith', 'skyMid', 'horizon', 'haze', 'ground', 'hemiSky', 'cloudLit', 'cloudShade']);
 
 export function blendMoods(a, b, t) {
   const out = {};
@@ -29,6 +29,7 @@ const skyVertexShader = /* glsl */`
 
 const skyFragmentShader = /* glsl */`
   uniform vec3 zenithColour;
+  uniform vec3 skyMidColour;
   uniform vec3 horizonColour;
   uniform vec3 hazeColour;
   uniform vec3 groundColour;
@@ -40,7 +41,9 @@ const skyFragmentShader = /* glsl */`
     vec3 dir = normalize(vDirection);
     float h = dir.y;
     float sunDot = max(dot(dir, sunDirection), 0.0);
-    vec3 colour = mix(horizonColour, zenithColour, pow(smoothstep(-0.02, 0.75, h), 0.6));
+    float rise = pow(smoothstep(-0.02, 0.8, h), 0.6);
+    vec3 colour = mix(horizonColour, skyMidColour, smoothstep(0.0, 0.42, rise));
+    colour = mix(colour, zenithColour, smoothstep(0.35, 1.0, rise));
     colour = mix(colour, hazeColour, exp(-max(h, 0.0) * 16.0) * 0.45);
     float glow = pow(sunDot, 5.0) * 0.45 + pow(sunDot, 48.0) * 0.8 + pow(sunDot, 600.0) * 2.5;
     vec3 sideways = normalize(dir - sunDirection * dot(dir, sunDirection) + vec3(1e-4));
@@ -58,6 +61,7 @@ const skyFragmentShader = /* glsl */`
 export function createSkyDome() {
   const uniforms = {
     zenithColour: { value: new THREE.Color() },
+    skyMidColour: { value: new THREE.Color() },
     horizonColour: { value: new THREE.Color() },
     hazeColour: { value: new THREE.Color() },
     groundColour: { value: new THREE.Color() },
@@ -102,6 +106,7 @@ export function applyMoodToWorld(mood, { renderer, scene, sky, lights, overcast 
   lights.hemisphere.intensity = 0.55 + overcast * 0.5;
   const u = sky.material.uniforms;
   u.zenithColour.value.setHex(mood.zenith);
+  u.skyMidColour.value.setHex(mood.skyMid);
   u.horizonColour.value.setHex(mood.horizon);
   u.hazeColour.value.setHex(mood.haze);
   u.groundColour.value.setHex(mood.ground);

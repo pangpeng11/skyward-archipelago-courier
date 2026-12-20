@@ -75,8 +75,12 @@ function buildRunwayLights() {
   const lights = [];
   const y = RUNWAY.elevation + 0.7;
   const south = RUNWAY.z + RUNWAY.length / 2, north = RUNWAY.z - RUNWAY.length / 2;
-  for (let z = north; z <= south + 0.1; z += 50) {
-    for (const side of [-1, 1]) lights.push({ x: RUNWAY.x + side * (RUNWAY.width / 2 + 1.5), y, z, colour: 0xfff0c0, size: 2.6 });
+  for (let z = north; z <= south + 0.1; z += 35) {
+    for (const side of [-1, 1]) lights.push({ x: RUNWAY.x + side * (RUNWAY.width / 2 + 1.5), y, z, colour: z < north + 600 ? 0xffc46a : 0xfff0c0, size: 2.8 });
+    lights.push({ x: RUNWAY.x, y: RUNWAY.elevation + 0.25, z, colour: 0xe8f4ff, size: 1.6 });
+  }
+  for (let z = south - 30; z > south - 330; z -= 30) {   // touchdown-zone barrettes
+    for (const side of [-1, 1]) for (let k = 0; k < 3; k++) lights.push({ x: RUNWAY.x + side * (4 + k * 1.6), y: RUNWAY.elevation + 0.25, z, colour: 0xf4f8ff, size: 1.4 });
   }
   for (let x = -RUNWAY.width / 2; x <= RUNWAY.width / 2 + 0.1; x += 4) {
     lights.push({ x: RUNWAY.x + x, y, z: south + 2, colour: 0x4dff88, size: 3 });

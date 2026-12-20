@@ -87,6 +87,8 @@ npm i && node shots.mjs                # re-capture screenshots from the game's 
 - Headless software rendering runs at ~1–2 fps, so live play was verified by state checks rather than
   by feel; on a real GPU the scene (~1M triangles with shadows) should be comfortable but is untested on
   low-end laptops (the "Performance" quality preset turns shadows off and lowers resolution).
+- More material variants (rim-lit paint, instanced harbour props) mean a longer first-frame shader
+  compile; instant on a GPU, but ~30–60 s in headless software rendering.
 - The dossier text is capped at 160 KiB, so the last eight source files (world assembly, sky, ocean,
   landmarks, vegetation, menus, staging) are counted but not shown in the judge's outline.
 - Clouds are soft billboards (now with warm sun-side rims); no true volumetrics. No AI traffic. Water
@@ -106,6 +108,23 @@ npm i && node shots.mjs                # re-capture screenshots from the game's 
   aircraft large in the lower third.
 - Gamepad support (standard mapping): sticks fly, triggers throttle, bumpers rudder, A flaps, B wheels,
   X camera, Y engine, Menu pause, View help.
+
+## v3 key-art pass (done)
+
+- Sky: three-stop gradient (warm horizon → soft blue band → deep zenith) per mood; stronger vignette.
+- Sea: a wider sun glitter path with sparkle along the low sun's reflection.
+- Depth: hand-placed outer islets layering the horizon, hero cumulus towers behind Mount Ember and a
+  mid-distance cloud bank between the near clusters and the horizon puffs.
+- Aircraft: a golden sun-side rim light on the paintwork (fresnel × sun side × backlight), so the
+  Kittiwake reads against a low sun; cover re-lit with the sun in frame and sailboats/gulls placed in
+  the lagoon.
+- Port Coral: denser town (more and taller houses), three dock cranes, waterfront sheds, container
+  stacks, moored boats along the pier and a green pier-head light.
+- Gull Key: runway centreline lights, touchdown-zone barrettes, denser edge lights with amber caution
+  zone, so light rows converge on final.
+- Cockpit: warm light raking across the panel, both yokes visible in front of the six-pack, banked
+  view through the windscreen under the bridge.
+- HUD: tape labels no longer clip under the tape title pills.
 
 ## Ideas for v3
 

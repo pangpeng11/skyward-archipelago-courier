@@ -65,17 +65,17 @@ export const PALETTE = {
 export const MOODS = {
   golden: {
     sunElevation: 13, sunAzimuth: 238, sunColor: 0xffc58a, sunIntensity: 2.6,
-    zenith: 0x2f6fb3, horizon: 0xffc89a, haze: 0xf6c49b, ground: 0x7a6650, hemiSky: 0x9cc4ff,
+    zenith: 0x2a63b0, skyMid: 0x86b2e2, horizon: 0xffc08a, haze: 0xf6c49b, ground: 0x7a6650, hemiSky: 0x9cc4ff,
     fogDensity: 0.000085, exposure: 0.95, windowGlow: 0.25, cloudLit: 0xfff2de, cloudShade: 0xa48e98,
   },
   dusk: {
     sunElevation: 3.2, sunAzimuth: 196, sunColor: 0xff9a5c, sunIntensity: 2.0,
-    zenith: 0x23315f, horizon: 0xff9d6b, haze: 0xe7a07f, ground: 0x4d3f45, hemiSky: 0x7f8fcc,
+    zenith: 0x1f2c5c, skyMid: 0x8a6fa8, horizon: 0xff9d6b, haze: 0xe7a07f, ground: 0x4d3f45, hemiSky: 0x7f8fcc,
     fogDensity: 0.00014, exposure: 1.05, windowGlow: 1.0, cloudLit: 0xffc8a0, cloudShade: 0x6a5f80,
   },
   storm: {
     sunElevation: 22, sunAzimuth: 250, sunColor: 0xb8c4d6, sunIntensity: 0.9,
-    zenith: 0x3d4a5c, horizon: 0x8e9aa6, haze: 0x8a96a2, ground: 0x3a3f42, hemiSky: 0x8a98aa,
+    zenith: 0x3d4a5c, skyMid: 0x6f7c8c, horizon: 0x8e9aa6, haze: 0x8a96a2, ground: 0x3a3f42, hemiSky: 0x8a98aa,
     fogDensity: 0.00042, exposure: 1.0, windowGlow: 0.7, cloudLit: 0xb9c0c9, cloudShade: 0x4c5560,
   },
 };

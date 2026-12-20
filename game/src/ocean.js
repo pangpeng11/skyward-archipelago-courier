@@ -68,8 +68,9 @@ const oceanFragmentShader = /* glsl */`
     vec3 colour = mix(water, skyReflection, clamp(fresnel * 1.1, 0.0, 0.85));
 
     float sunAlign = max(dot(reflected, sunDirection), 0.0);
-    float sparkle = step(0.86, noise(p * 2.7 + time * 3.0)) * detailFade;
-    colour += sunColour * (pow(sunAlign, 900.0) * 18.0 + pow(sunAlign, 90.0) * 0.9 + pow(sunAlign, 25.0) * sparkle * 4.0);
+    float sparkle = step(0.8, noise(p * 2.7 + time * 3.0)) * detailFade;
+    float glitterPath = pow(sunAlign, 14.0);
+    colour += sunColour * (pow(sunAlign, 900.0) * 18.0 + pow(sunAlign, 90.0) * 1.2 + glitterPath * sparkle * 2.2 + glitterPath * 0.14);
     colour += sunColour * pow(sunAlign, 6.0) * 0.08;
 
     float surfLine = smoothstep(0.075, 0.0, depth) * (0.55 + 0.45 * sin(depth * 160.0 - time * 2.2 + noise(p * 0.05) * 6.0));
